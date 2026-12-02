@@ -64,6 +64,8 @@ h2{font-size:20px;font-weight:600;margin:22px 4px 8px}
 .dot{width:8px;height:8px;border-radius:50%;flex:none}
 .empty{padding:14px 16px;color:var(--sec)}
 button.link{background:none;border:0;color:var(--acc);font:inherit;padding:10px 16px;width:100%;text-align:left}
+.girando{width:22px;height:22px;border:2.5px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:spin .8s linear infinite;margin-bottom:8px}
+#ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 6px);width:30px;height:30px;margin-left:-15px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;color:var(--acc);font-size:17px;opacity:0;transform:translateY(-40px);z-index:9;pointer-events:none}
 .refresh{background:var(--card);border:0;border-radius:50%;width:38px;height:38px;color:var(--acc);font-size:20px}
 .refresh.spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .aviso{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 14px;margin-top:10px;font-size:14px}
@@ -109,6 +111,7 @@ body{padding-bottom:calc(env(safe-area-inset-bottom) + 96px)}
 <body>
 <div id="app"></div>
 <div id="toast"></div>
+<div id="ptr">↓</div>
 <script>
 const $ = s => document.querySelector(s);
 const LS = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
@@ -177,7 +180,7 @@ function render() {
   const hoje = new Date(d.hoje);
   const dataLonga = DIAS[hoje.getDay()].replace(/^./, c => c.toUpperCase()) + ', ' + hoje.getDate() + ' de ' + MESES_N[hoje.getMonth()];
   let h = `<header><div><small class="titulo">${esc(TITULO)}</small><h1>${esc(dataLonga)}</h1></div>
-    <button class="refresh ${carregando ? 'spin' : ''}" id="rf" aria-label="Atualizar">↻</button></header>`;
+    ${carregando ? '<span class="girando" aria-label="Atualizando"></span>' : ''}</header>`;
 
   // finanças
   h += `<div class="card"><div class="muted" style="font-size:14px">Gastos de ${esc(f.mes || '')}</div>
@@ -262,7 +265,6 @@ function render() {
   $('#app').innerHTML = h + tabbar();
   ligarTabbar();
 
-  $('#rf').onclick = carregar;
   const car = $('#car');
   if (car) car.onscroll = () => { const w = car.firstElementChild.offsetWidth + 10; const i = Math.round(car.scrollLeft / w); document.querySelectorAll('#pts i').forEach((p, k) => p.classList.toggle('on', k === i)); };
   const vt = $('#vt'); if (vt) vt.onclick = () => { verTodas = !verTodas; render(); };
@@ -292,7 +294,7 @@ function renderListas() {
   const L = (estado && estado.listas) || { compras: [], desejos: [] };
   const itens = L[lista] || [];
   let h = `<header><div><small class="titulo">${esc(TITULO)}</small><h1>Listas</h1></div>
-    <button class="refresh ${carregando ? 'spin' : ''}" id="rf" aria-label="Atualizar">↻</button></header>
+    ${carregando ? '<span class="girando" aria-label="Atualizando"></span>' : ''}</header>
     <div class="seg"><button data-l="compras" class="${lista === 'compras' ? 'on' : ''}">Compras${L.compras.length ? ' (' + L.compras.length + ')' : ''}</button>
     <button data-l="desejos" class="${lista === 'desejos' ? 'on' : ''}">Desejos${L.desejos.length ? ' (' + L.desejos.length + ')' : ''}</button></div>`;
   if (lista === 'compras') {
@@ -327,7 +329,6 @@ function renderListas() {
   h += `<p class="foot">${lista === 'compras' ? 'Toque no círculo quando pegar o item' : 'Toque no círculo quando comprar'} · deslize para a esquerda para editar ou apagar</p>`;
   $('#app').innerHTML = h + tabbar();
   ligarTabbar();
-  $('#rf').onclick = carregar;
   document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { lista = b.dataset.l; render(); });
   document.querySelectorAll('[data-feito]').forEach(b => b.onclick = () => marcarItem(+b.dataset.feito));
   $('#fAdd').onsubmit = ev => { ev.preventDefault(); adicionar(); };
@@ -446,6 +447,33 @@ function iniciar() {
   if (!cfg().quem) return telaQuem();
   render(); carregar();
 }
+
+// ---------- puxar para baixo para atualizar ----------
+(function puxarParaAtualizar() {
+  const ptr = document.getElementById('ptr');
+  const LIM = 75;
+  let y0 = null, dy = 0;
+  document.addEventListener('touchstart', e => {
+    if (window.scrollY > 0 || document.querySelector('.editar') || e.target.closest('input,textarea')) { y0 = null; return; }
+    y0 = e.touches[0].clientY; dy = 0;
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (y0 === null) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy <= 0 || window.scrollY > 0) { ptr.style.opacity = 0; ptr.style.transform = 'translateY(-40px)'; return; }
+    const p = Math.min(1, dy / LIM);
+    ptr.style.opacity = p;
+    ptr.style.transform = `translateY(${Math.min(dy * 0.5, 50) - 10}px) rotate(${p >= 1 ? 180 : 0}deg)`;
+    ptr.style.transition = 'transform .15s';
+  }, { passive: true });
+  document.addEventListener('touchend', () => {
+    if (y0 === null) return;
+    const vai = dy >= LIM; y0 = null;
+    ptr.style.opacity = 0; ptr.style.transform = 'translateY(-40px)';
+    if (vai && !carregando) { if (navigator.vibrate) navigator.vibrate(10); carregar(); }
+  });
+})();
+
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cfg().k && cfg().quem) carregar(); });
 iniciar();
 </script>
