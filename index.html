@@ -5,21 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Nossa casa">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Perspective">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Nossa casa</title>
+<title>Perspective</title>
 <style>
-:root{--bg:#f2f2f7;--card:#fff;--txt:#1c1c1e;--sec:#6e6e73;--mut:#aeaeb2;--line:rgba(60,60,67,.14);--acc:#2f6f5e;--acc-bg:#e3f1ec;--ok:#248a3d;--warn:#b25000;--warn-bg:#fff2e0;--bad:#d70015;--bad-bg:#ffe9eb;--bar:#e5e5ea}
-@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--txt:#f2f2f7;--sec:#98989f;--mut:#636366;--line:rgba(84,84,88,.5);--acc:#6fcfb2;--acc-bg:#16302a;--ok:#30d158;--warn:#ffb340;--warn-bg:#3a2a12;--bad:#ff6961;--bad-bg:#3b1517;--bar:#2c2c2e}}
+:root{--bg:#000;--card:#1c1c1e;--card2:#000;--txt:#f2f2f7;--sec:#98989f;--mut:#636366;--line:rgba(84,84,88,.5);--acc:#ff6b5a;--acc-bg:rgba(255,107,90,.16);--ok:#4cd6a0;--warn:#ffb340;--warn-bg:rgba(255,179,64,.16);--bad:#ff6b6b;--bad-bg:rgba(255,107,107,.18);--bar:#2c2c2e;--borda-hoje:#ff6b5a;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
 body{padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 28px)}
 header{display:flex;justify-content:space-between;align-items:flex-end;margin:4px 2px 14px}
 header small{color:var(--sec);font-size:14px;display:block}
+header .titulo{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.6px;color:var(--acc);margin-bottom:2px}
+header h1{font-size:28px}
 h1{font-size:30px;font-weight:700;margin:0;letter-spacing:-.4px}
 h2{font-size:20px;font-weight:600;margin:22px 4px 8px}
 .card{background:var(--card);border-radius:14px;padding:14px 16px}
@@ -36,16 +37,29 @@ h2{font-size:20px;font-weight:600;margin:22px 4px 8px}
 .bar>i{display:block;height:100%;background:var(--ok);border-radius:4px}
 .bar.warn>i{background:var(--warn)}.bar.bad>i{background:var(--bad)}
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-.kpi{background:var(--bg);border-radius:10px;padding:10px 12px}
+.kpi{background:var(--card2);border-radius:10px;padding:10px 12px}
 .kpi b{display:block;font-size:19px;font-weight:600}
 .kpi span{color:var(--sec);font-size:13px}
 .chk{width:26px;height:26px;border-radius:50%;border:2px solid var(--mut);flex:none;display:flex;align-items:center;justify-content:center;background:none;padding:0;color:#fff;font-size:15px}
 .chk.on{background:var(--ok);border-color:var(--ok)}
 .chk.auto{border-style:dashed}
 .tag{font-size:12px;padding:2px 8px;border-radius:10px;white-space:nowrap}
-.tag.warn{background:var(--warn-bg);color:var(--warn)}.tag.bad{background:var(--bad-bg);color:var(--bad)}.tag.ok{color:var(--ok)}.tag.acc{background:var(--acc-bg);color:var(--acc)}
+.tag.warn{background:var(--warn-bg);color:var(--warn)}.tag.bad{background:var(--bad-bg);color:var(--bad)}.tag.ok{color:var(--ok)}.tag.acc{background:rgba(154,168,199,.16);color:#9aa8c7}
 .day{font-size:13px;font-weight:600;color:var(--sec);text-transform:uppercase;letter-spacing:.3px;padding:12px 16px 4px;border-top:.5px solid var(--line)}
 .day:first-child{border-top:0}
+.carrossel{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:0 16px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.carrossel::-webkit-scrollbar{display:none}
+.dia{flex:0 0 78%;scroll-snap-align:start;scroll-margin-left:16px;background:var(--card);border-radius:14px;padding:12px 14px;min-height:150px}
+.dia.hoje{outline:1.5px solid var(--borda-hoje)}
+.dia .cab{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.dia .cab b{font-size:17px}.dia .cab span{color:var(--sec);font-size:13px}
+.ev{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:.5px solid var(--line)}
+.ev:first-of-type{border-top:0}
+.ev .hr{width:44px;flex:none;color:var(--sec);font-size:14px;font-variant-numeric:tabular-nums;padding-top:1px}
+.ev .dot{margin-top:7px}
+.ev .s{color:var(--sec);font-size:13px}
+.livre{color:var(--mut);padding:18px 0 6px}
+.pontos{display:flex;justify-content:center;gap:6px;margin-top:8px}.pontos i{width:6px;height:6px;border-radius:50%;background:var(--mut)}.pontos i.on{background:var(--acc)}
 .hora{width:58px;white-space:nowrap;color:var(--sec);font-size:14px;flex:none;font-variant-numeric:tabular-nums}
 .dot{width:8px;height:8px;border-radius:50%;flex:none}
 .empty{padding:14px 16px;color:var(--sec)}
@@ -71,7 +85,9 @@ const brl0 = v => 'R$ ' + Math.round(Number(v) || 0).toLocaleString('pt-BR');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const ddmm = d => String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
-const CORES = { 'Família': '#5e5ce6', 'Eventos': '#bf5af2', 'Bradesco': '#ff453a' };
+const TITULO = 'Perspective';
+const MESES_N = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const CORES = { 'Família': '#ff6b5a', 'Eventos': '#bf5af2', 'Bradesco': '#9aa8c7', 'lembrete': '#ffb340' };
 
 // ---------- configuração (vem do link de instalação: #api=...&k=...) ----------
 (function lerHash() {
@@ -99,7 +115,7 @@ async function post(body) {
 
 // ---------- telas ----------
 function telaSetup() {
-  $('#app').innerHTML = `<div class="setup"><h1>Nossa casa</h1>
+  $('#app').innerHTML = `<div class="setup"><h1>Perspective</h1>
     <p class="muted">Cole aqui o link de instalação (aquele que começa com o endereço do app e tem <b>#api=</b>).</p>
     <textarea id="lk" rows="4" placeholder="https://…#api=…&k=…"></textarea>
     <button class="btn" id="ok">Continuar</button><p id="err" style="color:var(--bad)"></p></div>`;
@@ -121,11 +137,12 @@ let carregando = false, verTodas = false;
 
 function render() {
   const d = estado;
-  if (!d) { $('#app').innerHTML = '<header><div><small>&nbsp;</small><h1>Nossa casa</h1></div></header><div class="card muted">Carregando…</div>'; return; }
+  if (!d) { $('#app').innerHTML = '<header><div><small>&nbsp;</small><h1>Perspective</h1></div></header><div class="card muted">Carregando…</div>'; return; }
   const f = d.financas || {};
   const pct = f.meta ? f.gasto / f.meta : 0;
   const hoje = new Date(d.hoje);
-  let h = `<header><div><small>${esc(d.diaTexto || '')}</small><h1>Nossa casa</h1></div>
+  const dataLonga = DIAS[hoje.getDay()].replace(/^./, c => c.toUpperCase()) + ', ' + hoje.getDate() + ' de ' + MESES_N[hoje.getMonth()];
+  let h = `<header><div><small class="titulo">${esc(TITULO)}</small><h1>${esc(dataLonga)}</h1></div>
     <button class="refresh ${carregando ? 'spin' : ''}" id="rf" aria-label="Atualizar">↻</button></header>`;
 
   // finanças
@@ -136,24 +153,24 @@ function render() {
     <div class="kpis"><div class="kpi"><span>Em conta</span><b>${brl0(f.emConta)}</b></div>
     <div class="kpi"><span>No cartão este mês</span><b>${brl0(f.cartao)}</b></div></div></div>`;
 
-  // agenda
-  h += '<h2>Agenda</h2><div class="list">';
-  const ag = d.agenda || [];
+  // agenda (carrossel: um cartão por dia)
+  h += '<h2>Agenda</h2><div class="carrossel" id="car">';
   const lem = (d.lembretes || []).map(r => ({ dia: new Date(new Date(r.data).setHours(0, 0, 0, 0)).toISOString(), hora: '', diaInteiro: true, titulo: '📝 ' + r.texto, calendario: 'lembrete' }));
-  const todos = ag.concat(lem);
-  if (!todos.length) h += '<div class="empty">Nada nos próximos dias.</div>';
   const porDia = {};
-  todos.forEach(e => (porDia[e.dia] = porDia[e.dia] || []).push(e));
-  Object.keys(porDia).sort().forEach(k => {
-    const dd = new Date(k); const diff = Math.round((dd - hoje) / 864e5);
-    h += `<div class="day">${diff === 0 ? 'Hoje' : diff === 1 ? 'Amanhã' : DIAS[dd.getDay()] + ', ' + ddmm(dd)}</div>`;
-    porDia[k].sort((a, b) => (a.diaInteiro ? '' : a.hora).localeCompare(b.diaInteiro ? '' : b.hora)).forEach(e => {
-      h += `<div class="row"><span class="hora">${e.diaInteiro ? 'dia todo' : esc(e.hora)}</span>
-        <span class="dot" style="background:${CORES[e.calendario] || 'var(--acc)'}"></span>
-        <div class="main"><div class="t">${esc(e.titulo)}</div>${e.local ? `<div class="s t">${esc(e.local)}</div>` : ''}</div></div>`;
+  (d.agenda || []).concat(lem).forEach(e => { const k = new Date(e.dia).toDateString(); (porDia[k] = porDia[k] || []).push(e); });
+  for (let i = 0; i < 7; i++) {
+    const dd = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + i);
+    const evs = (porDia[dd.toDateString()] || []).sort((a, b) => (a.diaInteiro ? '' : a.hora).localeCompare(b.diaInteiro ? '' : b.hora));
+    const nome = i === 0 ? 'Hoje' : i === 1 ? 'Amanhã' : DIAS[dd.getDay()].replace(/^./, c => c.toUpperCase());
+    h += `<div class="dia ${i === 0 ? 'hoje' : ''}"><div class="cab"><b>${nome}</b><span>${ddmm(dd)}</span></div>`;
+    if (!evs.length) h += '<div class="livre">Livre</div>';
+    evs.forEach(e => {
+      h += `<div class="ev"><span class="hr">${e.diaInteiro ? 'dia' : esc(e.hora)}</span><span class="dot" style="background:${CORES[e.calendario] || 'var(--acc)'}"></span>
+        <div class="main"><div>${esc(e.titulo)}</div>${e.local ? `<div class="s">${esc(e.local)}</div>` : ''}</div></div>`;
     });
-  });
-  h += '</div>';
+    h += '</div>';
+  }
+  h += '</div><div class="pontos" id="pts">' + Array.from({ length: 7 }, (_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('') + '</div>';
 
   // contas
   const cs = d.contas || [];
@@ -201,6 +218,8 @@ function render() {
   $('#app').innerHTML = h;
 
   $('#rf').onclick = carregar;
+  const car = $('#car');
+  if (car) car.onscroll = () => { const w = car.firstElementChild.offsetWidth + 10; const i = Math.round(car.scrollLeft / w); document.querySelectorAll('#pts i').forEach((p, k) => p.classList.toggle('on', k === i)); };
   const vt = $('#vt'); if (vt) vt.onclick = () => { verTodas = !verTodas; render(); };
   document.querySelectorAll('[data-conta]').forEach(b => b.onclick = () => marcarConta(cs[+b.dataset.conta]));
   document.querySelectorAll('[data-anual]').forEach(b => b.onclick = () => marcarAnual(an[+b.dataset.anual]));
