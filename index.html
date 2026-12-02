@@ -72,10 +72,43 @@ button.link{background:none;border:0;color:var(--acc);font:inherit;padding:10px 
 .btn{display:block;width:100%;background:var(--acc);color:#fff;border:0;border-radius:12px;padding:13px;font:600 16px -apple-system,system-ui,sans-serif;margin-top:8px}
 .btn.sec{background:var(--card);color:var(--acc)}
 .foot{color:var(--mut);font-size:12px;text-align:center;margin-top:24px}
+body{padding-bottom:calc(env(safe-area-inset-bottom) + 96px)}
+.tabbar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-around;background:rgba(18,18,20,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-top:.5px solid var(--line);padding:8px 0 calc(env(safe-area-inset-bottom) + 6px);z-index:5}
+.tabbar button{background:none;border:0;color:var(--mut);font:500 11px -apple-system,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:2px;width:90px}
+.tabbar button svg{width:26px;height:26px}
+.tabbar button.on{color:var(--acc)}
+.seg{display:flex;background:var(--card);border-radius:10px;padding:3px;margin:4px 0 14px}
+.seg button{flex:1;background:none;border:0;color:var(--sec);font:600 14px -apple-system,system-ui,sans-serif;padding:8px;border-radius:8px}
+.seg button.on{background:#3a3a3c;color:var(--txt)}
+.add{display:flex;gap:8px;margin-bottom:12px}
+.add input,.form input{flex:1;min-width:0;font:16px -apple-system,system-ui,sans-serif;padding:11px 12px;border-radius:10px;border:0;background:var(--card);color:var(--txt);outline:none}
+.add button,.form button{background:var(--acc);color:#fff;border:0;border-radius:10px;font:600 15px -apple-system,system-ui,sans-serif;padding:0 16px}
+.form{display:grid;grid-template-columns:1fr 110px;gap:8px;margin-bottom:12px}
+.form .full{grid-column:1/-1}
+.form button{padding:11px}
+.sw{position:relative;overflow:hidden;border-top:.5px solid var(--line)}
+.sw:first-child{border-top:0}
+.sw .acoes{position:absolute;top:0;right:0;bottom:0;display:flex}
+.sw .acoes button{border:0;color:#fff;font:600 15px -apple-system,system-ui,sans-serif;width:78px}
+.sw .acoes .ed{background:#636366}.sw .acoes .del{background:#ff3b30}
+.sw .row{position:relative;z-index:1;background:var(--card);border-top:0;transition:transform .22s ease;touch-action:pan-y}
+.sw .row.arrastando{transition:none}
+.editar{display:grid;grid-template-columns:1fr 100px;gap:8px;padding:10px 12px;background:var(--card)}
+.editar input{font:16px -apple-system,system-ui,sans-serif;padding:10px;border-radius:8px;border:0;background:#2c2c2e;color:var(--txt);min-width:0}
+.editar .full{grid-column:1/-1}
+.editar .bts{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end}
+.editar .bts button{border:0;border-radius:8px;padding:9px 16px;font:600 15px -apple-system,system-ui,sans-serif;background:#3a3a3c;color:var(--txt)}
+.editar .bts .ok{background:var(--acc);color:#fff}
+.preco{color:var(--txt);font-size:15px;white-space:nowrap}
+.lnk{color:var(--acc);text-decoration:none;font-size:13px}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 78px);background:#2c2c2e;color:var(--txt);border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;z-index:6;font-size:15px}
+.toast button{background:none;border:0;color:var(--acc);font:600 15px -apple-system,system-ui,sans-serif}
+.mini{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:12px 16px;margin-top:10px;border:0;width:100%;color:var(--txt);font:inherit;text-align:left}
 </style>
 </head>
 <body>
 <div id="app"></div>
+<div id="toast"></div>
 <script>
 const $ = s => document.querySelector(s);
 const LS = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
@@ -133,9 +166,10 @@ function telaQuem() {
 }
 
 let estado = LS.get('home');
-let carregando = false, verTodas = false, verContas = false;
+let carregando = false, verTodas = false, verContas = false, aba = 'inicio', lista = 'compras', toastT = null, editando = null;
 
 function render() {
+  if (aba === 'listas') return renderListas();
   const d = estado;
   if (!d) { $('#app').innerHTML = '<header><div><small>&nbsp;</small><h1>Perspective</h1></div></header><div class="card muted">Carregando…</div>'; return; }
   const f = d.financas || {};
@@ -225,7 +259,8 @@ function render() {
 
   (d.avisos || []).forEach(a => h += `<div class="aviso">⚠️ ${esc(a)}</div>`);
   h += `<div class="foot">Atualizado ${new Date(d.gerado).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${esc(cfg().quem || '')}</div>`;
-  $('#app').innerHTML = h;
+  $('#app').innerHTML = h + tabbar();
+  ligarTabbar();
 
   $('#rf').onclick = carregar;
   const car = $('#car');
@@ -234,6 +269,154 @@ function render() {
   const vc = $('#vc'); if (vc) vc.onclick = () => { verContas = !verContas; render(); };
   document.querySelectorAll('[data-conta]').forEach(b => b.onclick = () => marcarConta(d.contas[+b.dataset.conta]));
   document.querySelectorAll('[data-anual]').forEach(b => b.onclick = () => marcarAnual(an[+b.dataset.anual]));
+}
+
+
+// ---------- barra de abas ----------
+const ICON = {
+  inicio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
+  listas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/></svg>'
+};
+function tabbar() {
+  const n = ((estado && estado.listas) || {}).compras;
+  return `<nav class="tabbar"><button data-aba="inicio" class="${aba === 'inicio' ? 'on' : ''}">${ICON.inicio}Início</button>
+    <button data-aba="listas" class="${aba === 'listas' ? 'on' : ''}">${ICON.listas}Listas${n && n.length ? ' · ' + n.length : ''}</button></nav>`;
+}
+function ligarTabbar() {
+  document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { aba = b.dataset.aba; render(); window.scrollTo(0, 0); });
+}
+
+// ---------- listas ----------
+function renderListas() {
+  if (estado && !estado.listas) estado.listas = { compras: [], desejos: [] };
+  const L = (estado && estado.listas) || { compras: [], desejos: [] };
+  const itens = L[lista] || [];
+  let h = `<header><div><small class="titulo">${esc(TITULO)}</small><h1>Listas</h1></div>
+    <button class="refresh ${carregando ? 'spin' : ''}" id="rf" aria-label="Atualizar">↻</button></header>
+    <div class="seg"><button data-l="compras" class="${lista === 'compras' ? 'on' : ''}">Compras${L.compras.length ? ' (' + L.compras.length + ')' : ''}</button>
+    <button data-l="desejos" class="${lista === 'desejos' ? 'on' : ''}">Desejos${L.desejos.length ? ' (' + L.desejos.length + ')' : ''}</button></div>`;
+  if (lista === 'compras') {
+    h += `<form class="add" id="fAdd"><input id="novo" placeholder="leite, pão, 2 ovos" autocomplete="off" enterkeyhint="done"><button>Adicionar</button></form>`;
+  } else {
+    h += `<form class="form" id="fAdd"><input class="full" id="dItem" placeholder="O que vocês querem?" autocomplete="off">
+      <input id="dLink" placeholder="Link (opcional)" inputmode="url" autocomplete="off"><input id="dPreco" placeholder="Preço" inputmode="decimal" autocomplete="off">
+      <button class="full">Adicionar desejo</button></form>`;
+  }
+  h += '<div class="list">';
+  if (!itens.length) h += `<div class="empty">${lista === 'compras' ? 'Lista vazia. Escreva os itens separados por vírgula.' : 'Nenhum desejo ainda.'}</div>`;
+  const precoNum = r => { const m = r.detalhe.match(/R\$\s?([\d.,]+)/); return m ? m[1] : ''; };
+  itens.forEach(r => {
+    const link = (r.detalhe.match(/https?:\/\/\S+/) || [''])[0];
+    const preco = (r.detalhe.match(/R\$\s?[\d.,]+/) || [''])[0];
+    if (editando === r.linha) {
+      h += `<form class="editar" data-salvar="${r.linha}"><input class="${lista === 'compras' ? 'full' : ''}" id="eItem" value="${esc(r.item)}" autocomplete="off">
+        ${lista === 'desejos' ? `<input id="ePreco" value="${esc(precoNum(r))}" placeholder="Preço" inputmode="decimal"><input class="full" id="eLink" value="${esc(link)}" placeholder="Link (opcional)" inputmode="url">` : ''}
+        <div class="bts"><button type="button" id="eCancel">Cancelar</button><button class="ok">Salvar</button></div></form>`;
+      return;
+    }
+    h += `<div class="sw" data-sw="${r.linha}"><div class="acoes"><button class="ed" data-ed="${r.linha}">Editar</button><button class="del" data-del="${r.linha}">Apagar</button></div>
+      <div class="row"><button class="chk" data-feito="${r.linha}" aria-label="Marcar ${esc(r.item)}"></button>
+      <div class="main"><div class="t">${esc(r.item)}</div>${link ? `<a class="lnk" href="${esc(link)}" target="_blank" rel="noopener">abrir link ↗</a>` : ''}</div>
+      ${preco ? `<span class="preco">${esc(preco)}</span>` : ''}</div></div>`;
+  });
+  if (lista === 'desejos' && itens.length) {
+    const tot = itens.reduce((s, r) => { const m = r.detalhe.match(/R\$\s?([\d.,]+)/); return s + (m ? Number(m[1].replace(/\./g, '').replace(',', '.')) : 0); }, 0);
+    if (tot) h += `<div class="row"><div class="main muted">Total dos desejos</div><b>${brl(tot)}</b></div>`;
+  }
+  h += '</div>';
+  h += `<p class="foot">${lista === 'compras' ? 'Toque no círculo quando pegar o item' : 'Toque no círculo quando comprar'} · deslize para a esquerda para editar ou apagar</p>`;
+  $('#app').innerHTML = h + tabbar();
+  ligarTabbar();
+  $('#rf').onclick = carregar;
+  document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { lista = b.dataset.l; render(); });
+  document.querySelectorAll('[data-feito]').forEach(b => b.onclick = () => marcarItem(+b.dataset.feito));
+  $('#fAdd').onsubmit = ev => { ev.preventDefault(); adicionar(); };
+  ligarSwipe();
+  document.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { editando = +b.dataset.ed; render(); const i = $('#eItem'); if (i) i.focus(); });
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => apagarItem(+b.dataset.del));
+  const fe = document.querySelector('[data-salvar]');
+  if (fe) { fe.onsubmit = ev => { ev.preventDefault(); salvarEdicao(+fe.dataset.salvar); }; $('#eCancel').onclick = () => { editando = null; render(); }; }
+}
+
+// deslizar para a esquerda (como no app Mail do iPhone)
+function ligarSwipe() {
+  const ABRE = -156;
+  let aberto = null;
+  const fechar = el => { if (el) el.querySelector('.row').style.transform = ''; if (aberto === el) aberto = null; };
+  document.querySelectorAll('.sw').forEach(sw => {
+    const row = sw.querySelector('.row');
+    let x0 = 0, y0 = 0, dx = 0, base = 0, ativo = false, horizontal = null;
+    row.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; horizontal = null; ativo = true;
+      base = aberto === sw ? ABRE : 0; if (aberto && aberto !== sw) fechar(aberto); }, { passive: true });
+    row.addEventListener('touchmove', e => {
+      if (!ativo) return; const t = e.touches[0]; const mx = t.clientX - x0, my = t.clientY - y0;
+      if (horizontal === null && (Math.abs(mx) > 6 || Math.abs(my) > 6)) horizontal = Math.abs(mx) > Math.abs(my);
+      if (!horizontal) return;
+      e.preventDefault(); dx = mx; row.classList.add('arrastando');
+      row.style.transform = `translateX(${Math.max(ABRE - 30, Math.min(0, base + dx))}px)`;
+    }, { passive: false });
+    row.addEventListener('touchend', () => {
+      if (!ativo) return; ativo = false; row.classList.remove('arrastando');
+      if (!horizontal) { if (aberto === sw) fechar(sw); return; }
+      if (base + dx < ABRE / 2) { row.style.transform = `translateX(${ABRE}px)`; aberto = sw; } else fechar(sw);
+    });
+  });
+}
+
+async function salvarEdicao(linha) {
+  const item = $('#eItem').value.trim(); if (!item) return;
+  const body = { app: 'editItem', linha, item };
+  if (lista === 'desejos') { body.preco = Number(($('#ePreco').value || '').replace(/[^\d,.]/g, '').replace(/\.(?=\d{3})/g, '').replace(',', '.')) || 0; body.link = $('#eLink').value.trim(); }
+  const r0 = estado.listas[lista].find(r => r.linha === linha);
+  if (r0) { r0.item = item; if (lista === 'desejos') r0.detalhe = [body.preco ? brl(body.preco) : '', body.link].filter(Boolean).join(' · '); }
+  editando = null; render();
+  try { const r = await post(body); estado.listas = r.listas; LS.set('home', estado); if (aba === 'listas') render(); }
+  catch (e) { alert('Não deu para salvar: ' + e.message); carregar(); }
+}
+
+async function apagarItem(linha) {
+  const it = estado.listas[lista].find(r => r.linha === linha);
+  estado.listas[lista] = estado.listas[lista].filter(r => r.linha !== linha); render();
+  toast('Apagado: ' + (it ? it.item : ''), () => marcarItem(linha, true));
+  try { const r = await post({ app: 'apagarItem', linha }); estado.listas = r.listas; LS.set('home', estado); if (aba === 'listas') render(); }
+  catch (e) { alert('Não deu: ' + e.message); carregar(); }
+}
+
+async function adicionar() {
+  if (!estado) return;
+  estado.listas = estado.listas || { compras: [], desejos: [] };
+  let body;
+  if (lista === 'compras') {
+    const t = $('#novo').value.trim(); if (!t) return;
+    body = { app: 'addItem', lista: 'compras', texto: t };
+    t.split(/[,;\n]+/).map(x => x.trim()).filter(Boolean).forEach((x, i) => estado.listas.compras.push({ linha: -1 - i, item: x, detalhe: '', quem: cfg().quem }));
+  } else {
+    const item = $('#dItem').value.trim(); if (!item) return $('#dItem').focus();
+    const preco = Number(($('#dPreco').value || '').replace(/[^\d,.]/g, '').replace(/\.(?=\d{3})/g, '').replace(',', '.')) || 0;
+    const link = $('#dLink').value.trim();
+    body = { app: 'addItem', lista: 'desejos', item, preco, link };
+    estado.listas.desejos.push({ linha: -1, item, detalhe: [preco ? brl(preco) : '', link].filter(Boolean).join(' · '), quem: cfg().quem });
+  }
+  render();
+  try { const r = await post(body); estado.listas = r.listas; LS.set('home', estado); render(); }
+  catch (e) { alert('Não deu para salvar: ' + e.message); carregar(); }
+}
+
+async function marcarItem(linha, desfazer) {
+  if (linha < 0) return;
+  const L = estado.listas[lista];
+  const it = L.find(r => r.linha === linha);
+  if (!desfazer) { estado.listas[lista] = L.filter(r => r.linha !== linha); render(); toast((lista === 'compras' ? 'Pegou: ' : 'Comprado: ') + (it ? it.item : ''), () => marcarItem(linha, true)); }
+  try { const r = await post({ app: 'feito', linha, desfazer: !!desfazer }); estado.listas = r.listas; LS.set('home', estado); if (aba === 'listas') render(); }
+  catch (e) { alert('Não deu: ' + e.message); carregar(); }
+}
+
+function toast(txt, desfazer) {
+  clearTimeout(toastT);
+  const el = $('#toast'); if (!el) return;
+  el.innerHTML = `<div class="toast"><span>${esc(txt)}</span><button id="tUndo">Desfazer</button></div>`;
+  $('#tUndo').onclick = () => { el.innerHTML = ''; clearTimeout(toastT); desfazer(); };
+  toastT = setTimeout(() => { el.innerHTML = ''; }, 4500);
 }
 
 async function marcarConta(c) {
