@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Nossa casa">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Nossa casa</title>
+<style>
+:root{--bg:#f2f2f7;--card:#fff;--txt:#1c1c1e;--sec:#6e6e73;--mut:#aeaeb2;--line:rgba(60,60,67,.14);--acc:#2f6f5e;--acc-bg:#e3f1ec;--ok:#248a3d;--warn:#b25000;--warn-bg:#fff2e0;--bad:#d70015;--bad-bg:#ffe9eb;--bar:#e5e5ea}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--txt:#f2f2f7;--sec:#98989f;--mut:#636366;--line:rgba(84,84,88,.5);--acc:#6fcfb2;--acc-bg:#16302a;--ok:#30d158;--warn:#ffb340;--warn-bg:#3a2a12;--bad:#ff6961;--bad-bg:#3b1517;--bar:#2c2c2e}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+body{padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 28px)}
+header{display:flex;justify-content:space-between;align-items:flex-end;margin:4px 2px 14px}
+header small{color:var(--sec);font-size:14px;display:block}
+h1{font-size:30px;font-weight:700;margin:0;letter-spacing:-.4px}
+h2{font-size:20px;font-weight:600;margin:22px 4px 8px}
+.card{background:var(--card);border-radius:14px;padding:14px 16px}
+.list{background:var(--card);border-radius:14px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:11px 16px;border-top:.5px solid var(--line);min-height:44px}
+.row:first-child{border-top:0}
+.row .main{flex:1;min-width:0}
+.row .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .s{color:var(--sec);font-size:13px}
+.row .v{color:var(--sec);font-size:15px;white-space:nowrap}
+.big{font-size:30px;font-weight:700;letter-spacing:-.5px}
+.muted{color:var(--sec)}
+.bar{height:8px;background:var(--bar);border-radius:4px;overflow:hidden;margin:8px 0 4px}
+.bar>i{display:block;height:100%;background:var(--ok);border-radius:4px}
+.bar.warn>i{background:var(--warn)}.bar.bad>i{background:var(--bad)}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.kpi{background:var(--bg);border-radius:10px;padding:10px 12px}
+.kpi b{display:block;font-size:19px;font-weight:600}
+.kpi span{color:var(--sec);font-size:13px}
+.chk{width:26px;height:26px;border-radius:50%;border:2px solid var(--mut);flex:none;display:flex;align-items:center;justify-content:center;background:none;padding:0;color:#fff;font-size:15px}
+.chk.on{background:var(--ok);border-color:var(--ok)}
+.chk.auto{border-style:dashed}
+.tag{font-size:12px;padding:2px 8px;border-radius:10px;white-space:nowrap}
+.tag.warn{background:var(--warn-bg);color:var(--warn)}.tag.bad{background:var(--bad-bg);color:var(--bad)}.tag.ok{color:var(--ok)}.tag.acc{background:var(--acc-bg);color:var(--acc)}
+.day{font-size:13px;font-weight:600;color:var(--sec);text-transform:uppercase;letter-spacing:.3px;padding:12px 16px 4px;border-top:.5px solid var(--line)}
+.day:first-child{border-top:0}
+.hora{width:58px;white-space:nowrap;color:var(--sec);font-size:14px;flex:none;font-variant-numeric:tabular-nums}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.empty{padding:14px 16px;color:var(--sec)}
+button.link{background:none;border:0;color:var(--acc);font:inherit;padding:10px 16px;width:100%;text-align:left}
+.refresh{background:var(--card);border:0;border-radius:50%;width:38px;height:38px;color:var(--acc);font-size:20px}
+.refresh.spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.aviso{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 14px;margin-top:10px;font-size:14px}
+.setup{max-width:420px;margin:12vh auto 0}
+.setup input,.setup textarea{width:100%;font:inherit;padding:12px;border-radius:10px;border:.5px solid var(--line);background:var(--card);color:var(--txt);margin:8px 0}
+.btn{display:block;width:100%;background:var(--acc);color:#fff;border:0;border-radius:12px;padding:13px;font:600 16px -apple-system,system-ui,sans-serif;margin-top:8px}
+.btn.sec{background:var(--card);color:var(--acc)}
+.foot{color:var(--mut);font-size:12px;text-align:center;margin-top:24px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const $ = s => document.querySelector(s);
+const LS = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+             set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const brl = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const brl0 = v => 'R$ ' + Math.round(Number(v) || 0).toLocaleString('pt-BR');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const ddmm = d => String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+const CORES = { 'Família': '#5e5ce6', 'Eventos': '#bf5af2', 'Bradesco': '#ff453a' };
+
+// ---------- configuração (vem do link de instalação: #api=...&k=...) ----------
+(function lerHash() {
+  if (!location.hash.includes('k=')) return;
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (p.get('api') && p.get('k')) LS.set('cfg', Object.assign(LS.get('cfg') || {}, { api: p.get('api'), k: p.get('k') }));
+})();
+const cfg = () => LS.get('cfg') || {};
+
+async function api(params) {
+  const c = cfg();
+  const u = c.api + '?' + new URLSearchParams(Object.assign({ k: c.k }, params));
+  const r = await fetch(u, { redirect: 'follow' });
+  const j = await r.json();
+  if (j.erro) throw new Error(j.erro);
+  return j;
+}
+async function post(body) {
+  const c = cfg();
+  const r = await fetch(c.api, { method: 'POST', body: JSON.stringify(Object.assign({ k: c.k, quem: c.quem }, body)), redirect: 'follow' });
+  const j = await r.json();
+  if (j.erro) throw new Error(j.erro);
+  return j;
+}
+
+// ---------- telas ----------
+function telaSetup() {
+  $('#app').innerHTML = `<div class="setup"><h1>Nossa casa</h1>
+    <p class="muted">Cole aqui o link de instalação (aquele que começa com o endereço do app e tem <b>#api=</b>).</p>
+    <textarea id="lk" rows="4" placeholder="https://…#api=…&k=…"></textarea>
+    <button class="btn" id="ok">Continuar</button><p id="err" style="color:var(--bad)"></p></div>`;
+  $('#ok').onclick = () => {
+    const v = $('#lk').value.trim(); const i = v.indexOf('#');
+    const p = new URLSearchParams(i >= 0 ? v.slice(i + 1) : v);
+    if (!p.get('api') || !p.get('k')) { $('#err').textContent = 'Esse link não tem a parte #api=…&k=…'; return; }
+    LS.set('cfg', Object.assign(cfg(), { api: p.get('api'), k: p.get('k') })); iniciar();
+  };
+}
+function telaQuem() {
+  $('#app').innerHTML = `<div class="setup"><h1>Quem é você?</h1><p class="muted">Para marcar quem pagou cada conta.</p>
+    <button class="btn" data-q="Carol">Carol</button><button class="btn" data-q="Brenda">Brenda</button></div>`;
+  document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { LS.set('cfg', Object.assign(cfg(), { quem: b.dataset.q })); iniciar(); });
+}
+
+let estado = LS.get('home');
+let carregando = false, verTodas = false;
+
+function render() {
+  const d = estado;
+  if (!d) { $('#app').innerHTML = '<header><div><small>&nbsp;</small><h1>Nossa casa</h1></div></header><div class="card muted">Carregando…</div>'; return; }
+  const f = d.financas || {};
+  const pct = f.meta ? f.gasto / f.meta : 0;
+  const hoje = new Date(d.hoje);
+  let h = `<header><div><small>${esc(d.diaTexto || '')}</small><h1>Nossa casa</h1></div>
+    <button class="refresh ${carregando ? 'spin' : ''}" id="rf" aria-label="Atualizar">↻</button></header>`;
+
+  // finanças
+  h += `<div class="card"><div class="muted" style="font-size:14px">Gastos de ${esc(f.mes || '')}</div>
+    <div class="big">${brl0(f.gasto)} <span class="muted" style="font-size:16px;font-weight:400">de ${brl0(f.meta)}</span></div>
+    <div class="bar ${pct > 1 ? 'bad' : pct > .85 ? 'warn' : ''}"><i style="width:${Math.min(100, pct * 100)}%"></i></div>
+    <div class="muted" style="font-size:13px">${f.meta ? (pct <= 1 ? 'Restam ' + brl0(f.meta - f.gasto) + ' · ' + Math.round(pct * 100) + '% usado' : 'Passou ' + brl0(f.gasto - f.meta) + ' do orçamento') : ''}</div>
+    <div class="kpis"><div class="kpi"><span>Em conta</span><b>${brl0(f.emConta)}</b></div>
+    <div class="kpi"><span>No cartão este mês</span><b>${brl0(f.cartao)}</b></div></div></div>`;
+
+  // agenda
+  h += '<h2>Agenda</h2><div class="list">';
+  const ag = d.agenda || [];
+  const lem = (d.lembretes || []).map(r => ({ dia: new Date(new Date(r.data).setHours(0, 0, 0, 0)).toISOString(), hora: '', diaInteiro: true, titulo: '📝 ' + r.texto, calendario: 'lembrete' }));
+  const todos = ag.concat(lem);
+  if (!todos.length) h += '<div class="empty">Nada nos próximos dias.</div>';
+  const porDia = {};
+  todos.forEach(e => (porDia[e.dia] = porDia[e.dia] || []).push(e));
+  Object.keys(porDia).sort().forEach(k => {
+    const dd = new Date(k); const diff = Math.round((dd - hoje) / 864e5);
+    h += `<div class="day">${diff === 0 ? 'Hoje' : diff === 1 ? 'Amanhã' : DIAS[dd.getDay()] + ', ' + ddmm(dd)}</div>`;
+    porDia[k].sort((a, b) => (a.diaInteiro ? '' : a.hora).localeCompare(b.diaInteiro ? '' : b.hora)).forEach(e => {
+      h += `<div class="row"><span class="hora">${e.diaInteiro ? 'dia todo' : esc(e.hora)}</span>
+        <span class="dot" style="background:${CORES[e.calendario] || 'var(--acc)'}"></span>
+        <div class="main"><div class="t">${esc(e.titulo)}</div>${e.local ? `<div class="s t">${esc(e.local)}</div>` : ''}</div></div>`;
+    });
+  });
+  h += '</div>';
+
+  // contas
+  const cs = d.contas || [];
+  const falta = cs.filter(c => c.estado !== 'paga' && c.estado !== 'automatica').reduce((s, c) => s + c.valor, 0);
+  h += `<h2>Contas do mês</h2><div class="list">`;
+  if (!cs.length) h += '<div class="empty">Nenhuma conta cadastrada.</div>';
+  cs.forEach((c, i) => {
+    const tag = c.estado === 'paga' ? '<span class="tag ok">paga</span>' : c.estado === 'automatica' ? '<span class="tag acc">automático</span>'
+      : c.estado === 'atrasada' ? '<span class="tag bad">atrasada</span>' : c.estado === 'proxima' ? `<span class="tag warn">${c.dias === 0 ? 'hoje' : 'em ' + c.dias + (c.dias > 1 ? ' dias' : ' dia')}</span>` : '';
+    h += `<div class="row"><button class="chk ${c.estado === 'paga' ? 'on' : ''} ${c.estado === 'automatica' ? 'auto' : ''}" data-conta="${i}" aria-label="Marcar ${esc(c.nome)}">${c.estado === 'paga' ? '✓' : ''}</button>
+      <div class="main"><div class="t">${esc(c.nome)}</div><div class="s">dia ${c.dia} · ${brl(c.valor)}</div></div>${tag}</div>`;
+  });
+  if (cs.length) h += `<div class="row"><div class="main muted">Falta pagar</div><b>${brl(falta)}</b></div>`;
+  h += '</div>';
+
+  // vencimentos do ano
+  const an = d.anuais || [];
+  if (an.length) {
+    h += '<h2>Vencimentos do ano</h2><div class="list">';
+    an.forEach((a, i) => {
+      const v = new Date(a.venc);
+      h += `<div class="row"><button class="chk ${a.pago ? 'on' : ''}" data-anual="${i}" aria-label="Marcar ${esc(a.item)}">${a.pago ? '✓' : ''}</button>
+        <div class="main"><div class="t">${esc(a.item)}</div><div class="s">${a.temDia ? ddmm(v) : 'em ' + v.toLocaleDateString('pt-BR', { month: 'long' })}${a.valor ? ' · ' + brl(a.valor) : ''}</div></div>
+        ${a.pago ? '<span class="tag ok">pago</span>' : `<span class="tag ${a.dias <= 7 ? 'warn' : 'acc'}">${a.dias === 0 ? 'hoje' : 'em ' + a.dias + ' dias'}</span>`}</div>`;
+    });
+    h += '</div>';
+  }
+
+  // categorias
+  const cats = (f.categorias || []);
+  if (cats.length) {
+    h += '<h2>Categorias</h2><div class="list">';
+    (verTodas ? cats : cats.slice(0, 6)).forEach(c => {
+      const p = c.meta ? c.gasto / c.meta : 0;
+      h += `<div class="row" style="display:block"><div style="display:flex;justify-content:space-between"><span class="t">${esc(c.nome)}</span>
+        <span class="v">${brl0(c.gasto)}${c.meta ? ' / ' + brl0(c.meta) : ''}</span></div>
+        ${c.meta ? `<div class="bar ${p > 1 ? 'bad' : p > .85 ? 'warn' : ''}" style="margin:6px 0 0"><i style="width:${Math.min(100, p * 100)}%"></i></div>` : ''}</div>`;
+    });
+    if (cats.length > 6) h += `<button class="link" id="vt">${verTodas ? 'Mostrar menos' : 'Ver todas (' + cats.length + ')'}</button>`;
+    h += '</div>';
+  }
+
+  (d.avisos || []).forEach(a => h += `<div class="aviso">⚠️ ${esc(a)}</div>`);
+  h += `<div class="foot">Atualizado ${new Date(d.gerado).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${esc(cfg().quem || '')}</div>`;
+  $('#app').innerHTML = h;
+
+  $('#rf').onclick = carregar;
+  const vt = $('#vt'); if (vt) vt.onclick = () => { verTodas = !verTodas; render(); };
+  document.querySelectorAll('[data-conta]').forEach(b => b.onclick = () => marcarConta(cs[+b.dataset.conta]));
+  document.querySelectorAll('[data-anual]').forEach(b => b.onclick = () => marcarAnual(an[+b.dataset.anual]));
+}
+
+async function marcarConta(c) {
+  if (c.estado === 'automatica') return alert(c.nome + ' é débito automático: conta como paga no vencimento.');
+  const desfazer = c.estado === 'paga';
+  if (desfazer && !c.manual) return alert('O pagamento de ' + c.nome + ' foi achado nos lançamentos da planilha. Para desfazer, apague o lançamento.');
+  if (!confirm(desfazer ? 'Desmarcar ' + c.nome + '?' : 'Marcar ' + c.nome + ' como paga?')) return;
+  try { const r = await post({ app: 'paguei', conta: c.nome, desfazer }); estado.contas = r.contas; LS.set('home', estado); render(); }
+  catch (e) { alert('Não deu: ' + e.message); }
+}
+async function marcarAnual(a) {
+  if (!confirm(a.pago ? 'Desmarcar ' + a.item + '?' : 'Marcar ' + a.item + ' como pago?')) return;
+  try { const r = await post({ app: 'pagueiAnual', item: a.item, desfazer: a.pago }); estado.anuais = r.anuais; LS.set('home', estado); render(); }
+  catch (e) { alert('Não deu: ' + e.message); }
+}
+
+async function carregar() {
+  if (carregando) return;
+  carregando = true; render();
+  try { estado = await api({ api: 'home' }); LS.set('home', estado); }
+  catch (e) { if (estado) { estado.avisos = ['Sem conexão com a planilha agora (' + e.message + '). Mostrando os últimos dados.']; } else { $('#app').innerHTML = `<div class="setup"><h1>Ops</h1><p>${esc(e.message)}</p><button class="btn" onclick="location.reload()">Tentar de novo</button><button class="btn sec" onclick="localStorage.clear();location.reload()">Colar o link de novo</button></div>`; carregando = false; return; } }
+  carregando = false; render();
+}
+
+function iniciar() {
+  if (!cfg().api || !cfg().k) return telaSetup();
+  if (!cfg().quem) return telaQuem();
+  render(); carregar();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cfg().k && cfg().quem) carregar(); });
+iniciar();
+</script>
+</body>
+</html>
