@@ -19,7 +19,7 @@ html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 -apple-sy
 body{padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 28px)}
 header{display:flex;justify-content:space-between;align-items:flex-end;margin:4px 2px 14px}
 header small{color:var(--sec);font-size:14px;display:block}
-header .titulo{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.6px;color:var(--acc);margin-bottom:2px}
+header .titulo{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.6px;color:var(--acc);margin:10px 0 2px}
 header h1{font-size:28px}
 h1{font-size:30px;font-weight:700;margin:0;letter-spacing:-.4px}
 h2{font-size:20px;font-weight:600;margin:22px 4px 8px}
@@ -47,7 +47,7 @@ h2{font-size:20px;font-weight:600;margin:22px 4px 8px}
 .tag.warn{background:var(--warn-bg);color:var(--warn)}.tag.bad{background:var(--bad-bg);color:var(--bad)}.tag.ok{color:var(--ok)}.tag.acc{background:rgba(154,168,199,.16);color:#9aa8c7}
 .day{font-size:13px;font-weight:600;color:var(--sec);text-transform:uppercase;letter-spacing:.3px;padding:12px 16px 4px;border-top:.5px solid var(--line)}
 .day:first-child{border-top:0}
-.carrossel{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:0 16px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.carrossel{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:4px 16px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .carrossel::-webkit-scrollbar{display:none}
 .dia{flex:0 0 78%;scroll-snap-align:start;scroll-margin-left:16px;background:var(--card);border-radius:14px;padding:12px 14px;min-height:150px}
 .dia.hoje{outline:1.5px solid var(--borda-hoje)}
@@ -133,7 +133,7 @@ function telaQuem() {
 }
 
 let estado = LS.get('home');
-let carregando = false, verTodas = false;
+let carregando = false, verTodas = false, verContas = false;
 
 function render() {
   const d = estado;
@@ -172,18 +172,28 @@ function render() {
   }
   h += '</div><div class="pontos" id="pts">' + Array.from({ length: 7 }, (_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('') + '</div>';
 
-  // contas
-  const cs = d.contas || [];
-  const falta = cs.filter(c => c.estado !== 'paga' && c.estado !== 'automatica').reduce((s, c) => s + c.valor, 0);
-  h += `<h2>Contas do mês</h2><div class="list">`;
-  if (!cs.length) h += '<div class="empty">Nenhuma conta cadastrada.</div>';
-  cs.forEach((c, i) => {
+  // contas: prioridade (aluguel, financiamento, contas da casa, seguro), depois o resto; automáticas no fim
+  const prio = c => c.estado === 'automatica' ? 1 : 0; // por data de vencimento; débito automático no fim
+  const cs = (d.contas || []).map((c, i) => Object.assign({ _i: i }, c)).sort((a, b) => prio(a) - prio(b) || a.dia - b.dia);
+  const aPagar = cs.filter(c => c.estado !== 'paga' && c.estado !== 'automatica');
+  const falta = aPagar.reduce((s, c) => s + c.valor, 0);
+  const pagoTotal = cs.filter(c => c.estado === 'paga').reduce((s, c) => s + c.valor, 0);
+  const linhaConta = c => {
     const tag = c.estado === 'paga' ? '<span class="tag ok">paga</span>' : c.estado === 'automatica' ? '<span class="tag acc">automático</span>'
       : c.estado === 'atrasada' ? '<span class="tag bad">atrasada</span>' : c.estado === 'proxima' ? `<span class="tag warn">${c.dias === 0 ? 'hoje' : 'em ' + c.dias + (c.dias > 1 ? ' dias' : ' dia')}</span>` : '';
-    h += `<div class="row"><button class="chk ${c.estado === 'paga' ? 'on' : ''} ${c.estado === 'automatica' ? 'auto' : ''}" data-conta="${i}" aria-label="Marcar ${esc(c.nome)}">${c.estado === 'paga' ? '✓' : ''}</button>
+    return `<div class="row"><button class="chk ${c.estado === 'paga' ? 'on' : ''} ${c.estado === 'automatica' ? 'auto' : ''}" data-conta="${c._i}" aria-label="Marcar ${esc(c.nome)}">${c.estado === 'paga' ? '✓' : ''}</button>
       <div class="main"><div class="t">${esc(c.nome)}</div><div class="s">dia ${c.dia} · ${brl(c.valor)}</div></div>${tag}</div>`;
-  });
-  if (cs.length) h += `<div class="row"><div class="main muted">Falta pagar</div><b>${brl(falta)}</b></div>`;
+  };
+  h += '<h2>Contas do mês</h2><div class="list">';
+  if (!cs.length) h += '<div class="empty">Nenhuma conta cadastrada.</div>';
+  else if (verContas) cs.forEach(c => h += linhaConta(c));
+  else if (!aPagar.length) h += `<div class="row"><span class="chk on">✓</span><div class="main"><div>Todas as contas do mês pagas</div><div class="s">${brl(pagoTotal)} pagos · ${cs.length} contas</div></div></div>`;
+  else aPagar.slice(0, 3).forEach(c => h += linhaConta(c));
+  if (cs.length) {
+    if (aPagar.length) h += `<div class="row"><div class="main muted">Falta pagar${aPagar.length > 3 && !verContas ? ' (' + aPagar.length + ' contas)' : ''}</div><b>${brl(falta)}</b></div>`;
+    const resto = aPagar.length ? cs.length - Math.min(3, aPagar.length) : cs.length;
+    if (resto > 0 || verContas) h += `<button class="link" id="vc">${verContas ? 'Mostrar menos' : 'Ver mais (' + resto + ')'}</button>`;
+  }
   h += '</div>';
 
   // vencimentos do ano
@@ -221,7 +231,8 @@ function render() {
   const car = $('#car');
   if (car) car.onscroll = () => { const w = car.firstElementChild.offsetWidth + 10; const i = Math.round(car.scrollLeft / w); document.querySelectorAll('#pts i').forEach((p, k) => p.classList.toggle('on', k === i)); };
   const vt = $('#vt'); if (vt) vt.onclick = () => { verTodas = !verTodas; render(); };
-  document.querySelectorAll('[data-conta]').forEach(b => b.onclick = () => marcarConta(cs[+b.dataset.conta]));
+  const vc = $('#vc'); if (vc) vc.onclick = () => { verContas = !verContas; render(); };
+  document.querySelectorAll('[data-conta]').forEach(b => b.onclick = () => marcarConta(d.contas[+b.dataset.conta]));
   document.querySelectorAll('[data-anual]').forEach(b => b.onclick = () => marcarAnual(an[+b.dataset.anual]));
 }
 
