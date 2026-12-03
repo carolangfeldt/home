@@ -106,6 +106,28 @@ body{padding-bottom:calc(env(safe-area-inset-bottom) + 96px)}
 .toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 78px);background:#2c2c2e;color:var(--txt);border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;z-index:6;font-size:15px}
 .toast button{background:none;border:0;color:var(--acc);font:600 15px -apple-system,system-ui,sans-serif}
 .mini{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:12px 16px;margin-top:10px;border:0;width:100%;color:var(--txt);font:inherit;text-align:left}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
+.chips button{background:#2c2c2e;border:0;color:var(--sec);font:500 14px -apple-system,system-ui,sans-serif;padding:7px 12px;border-radius:16px}
+.chips button.on{background:var(--acc);color:#fff}
+.nform{background:var(--card);border-radius:14px;padding:14px;margin-bottom:14px}
+.nform label.lb{display:block;color:var(--sec);font-size:13px;margin:4px 2px 6px}
+.nform input[type=text],.nform input[type=date],.nform input[inputmode]{width:100%;font:16px -apple-system,system-ui,sans-serif;padding:11px 12px;border-radius:10px;border:0;background:#2c2c2e;color:var(--txt);outline:none;margin-bottom:8px;-webkit-appearance:none;min-height:44px}
+.nform .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pick{display:flex;align-items:center;gap:12px;background:#2c2c2e;border-radius:12px;padding:12px;margin-bottom:12px;color:var(--acc);font-weight:600}
+.pick img{width:52px;height:52px;object-fit:cover;border-radius:8px}
+.pick .ic{width:52px;height:52px;border-radius:8px;background:var(--acc-bg);display:flex;align-items:center;justify-content:center;font-size:24px}
+.pick .s{color:var(--sec);font-weight:400;font-size:13px}
+.nform .bts{display:flex;gap:8px;margin-top:6px}.nform .bts button{flex:1}
+.ico{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:17px;flex:none;background:#2c2c2e}
+.irtot{display:flex;justify-content:space-between;align-items:baseline}
+.viewer{position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column}
+.viewer .top{display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;gap:8px}
+.viewer .top button,.viewer .top a{background:none;border:0;color:var(--acc);font:600 16px -apple-system,system-ui,sans-serif;text-decoration:none;padding:8px}
+.viewer .top .tt{flex:1;text-align:center;color:var(--txt);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.viewer .corpo{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;align-items:flex-start;justify-content:center}
+.viewer img{max-width:100%;height:auto}
+.viewer iframe{border:0;width:100%;height:100%;background:#fff}
+.mes{font-size:13px;font-weight:600;color:var(--sec);text-transform:uppercase;letter-spacing:.3px;margin:18px 4px 6px}
 </style>
 </head>
 <body>
@@ -173,6 +195,7 @@ let carregando = false, verTodas = false, verContas = false, aba = 'inicio', lis
 
 function render() {
   if (aba === 'listas') return renderListas();
+  if (aba === 'notas') return renderNotas();
   const d = estado;
   if (!d) { $('#app').innerHTML = '<header><div><small>&nbsp;</small><h1>Perspective</h1></div></header><div class="card muted">Carregando…</div>'; return; }
   const f = d.financas || {};
@@ -277,15 +300,17 @@ function render() {
 // ---------- barra de abas ----------
 const ICON = {
   inicio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
-  listas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/></svg>'
+  listas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/></svg>',
+  notas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h8.5L19 7v14.5H6z"/><path d="M14 2.5V7h5M9 12h6M9 16h6"/></svg>'
 };
 function tabbar() {
   const n = ((estado && estado.listas) || {}).compras;
   return `<nav class="tabbar"><button data-aba="inicio" class="${aba === 'inicio' ? 'on' : ''}">${ICON.inicio}Início</button>
-    <button data-aba="listas" class="${aba === 'listas' ? 'on' : ''}">${ICON.listas}Listas${n && n.length ? ' · ' + n.length : ''}</button></nav>`;
+    <button data-aba="listas" class="${aba === 'listas' ? 'on' : ''}">${ICON.listas}Listas${n && n.length ? ' · ' + n.length : ''}</button>
+    <button data-aba="notas" class="${aba === 'notas' ? 'on' : ''}">${ICON.notas}Notas</button></nav>`;
 }
 function ligarTabbar() {
-  document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { aba = b.dataset.aba; render(); window.scrollTo(0, 0); });
+  document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { aba = b.dataset.aba; render(); window.scrollTo(0, 0); if (aba === 'notas') carregarNotas(); });
 }
 
 // ---------- listas ----------
@@ -434,6 +459,228 @@ async function marcarAnual(a) {
   catch (e) { alert('Não deu: ' + e.message); }
 }
 
+// ---------- notas fiscais e recibos ----------
+let notas = LS.get('notas'), anoNotas = new Date().getFullYear(), formNota = null, carregandoNotas = false, pacote = null, verSemNota = false;
+const ICO_TIPO = { 'Saúde': '🩺', 'Educação': '🎓', 'Previdência': '🏦', 'Informes': '📑', 'Garantias': '🧾', 'Outros': '📄' };
+const hojeISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const isoDia = s => { const d = new Date(s); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const numBR = v => Number(String(v || '').replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) || 0;
+
+async function carregarNotas() {
+  if (carregandoNotas) return;
+  carregandoNotas = true; if (aba === 'notas') render();
+  try { notas = await api({ api: 'notas', ano: anoNotas }); if (anoNotas === new Date().getFullYear()) LS.set('notas', notas); }
+  catch (e) { if (aba === 'notas') alert('Não consegui carregar as notas: ' + e.message); }
+  carregandoNotas = false; if (aba === 'notas') render();
+}
+
+function novaNota(pre) {
+  const tipos = (notas && notas.tipos) || [{ nome: 'Saúde' }];
+  formNota = Object.assign({ linha: null, tipo: tipos[0].nome, pessoa: cfg().quem || 'Carol', desc: '', valor: '', data: hojeISO(), arquivo: null, enviando: false }, pre || {});
+  render(); window.scrollTo(0, 0);
+}
+
+function renderNotas() {
+  const N = notas;
+  let h = `<header><div><small class="titulo">${esc(TITULO)}</small><h1>Notas</h1></div>
+    ${carregandoNotas ? '<span class="girando" aria-label="Atualizando"></span>' : ''}</header>`;
+  if (!N) { $('#app').innerHTML = h + '<div class="card muted">Carregando…</div>' + tabbar(); ligarTabbar(); return; }
+  if ((N.anos || []).length > 1) h += `<div class="seg">${N.anos.slice(0, 4).map(a => `<button data-ano="${a}" class="${a === anoNotas ? 'on' : ''}">${a}</button>`).join('')}</div>`;
+
+  if (formNota) h += formNotaHtml(N);
+  else h += `<button class="btn" id="nNova" style="margin:0 0 14px">＋ Adicionar nota ou recibo</button>`;
+
+  // resumo para o IR
+  const irs = (N.porTipo || []).filter(t => t.ir), outros = (N.porTipo || []).filter(t => !t.ir && t.n);
+  h += `<div class="card"><div class="irtot"><span class="muted" style="font-size:14px">Para o Imposto de Renda ${N.ano}</span></div>
+    <div class="big">${brl(N.totalIR)}</div>
+    <div class="muted" style="font-size:13px;margin-bottom:4px">${irs.map(t => t.n + ' de ' + t.nome.toLowerCase()).join(' · ')}</div></div>`;
+  h += '<div class="list" style="margin-top:10px">';
+  irs.concat(outros).forEach(t => {
+    h += `<div class="row"><span class="ico">${ICO_TIPO[t.nome] || '📄'}</span><div class="main"><div class="t">${esc(t.nome)}</div>
+      <div class="s">${t.n ? t.porPessoa.map(p => esc(p.pessoa) + ' ' + brl0(p.total)).join(' · ') || t.n + (t.n > 1 ? ' arquivos' : ' arquivo') : 'nada ainda'}${t.ir ? '' : ' · fora do IR'}</div></div>
+      <span class="v">${t.total ? brl(t.total) : t.n ? t.n + '' : ''}</span></div>`;
+  });
+  h += '</div>';
+
+  // gastos de saúde sem recibo
+  const sem = N.saudeSemNota || [];
+  if (sem.length) {
+    h += `<h2>Sem recibo guardado</h2><div class="list">`;
+    (verSemNota ? sem : sem.slice(-3).reverse()).forEach((g, i) => {
+      const k = sem.indexOf(g);
+      h += `<div class="row"><div class="main"><div class="t">${esc(g.desc)}</div><div class="s">${ddmm(new Date(g.data))} · ${brl(g.valor)}</div></div>
+        <button class="tag acc" style="border:0;font:inherit;font-size:13px;padding:5px 10px" data-sem="${k}">Adicionar</button></div>`;
+    });
+    if (sem.length > 3) h += `<button class="link" id="nSem">${verSemNota ? 'Mostrar menos' : 'Ver todos (' + sem.length + ')'}</button>`;
+    h += `</div><p class="foot" style="margin-top:6px;text-align:left;padding:0 4px">Gastos de saúde da planilha sem nota com o mesmo valor. Peça o recibo e guarde aqui.</p>`;
+  }
+
+  // lista por mês
+  const ns = N.notas || [];
+  h += `<h2>Arquivos de ${N.ano}</h2>`;
+  if (!ns.length) h += '<div class="list"><div class="empty">Nenhuma nota ainda. Toque em “Adicionar” ou mande pelo menu Compartilhar do iPhone.</div></div>';
+  let mesAtual = -1;
+  ns.forEach(n => {
+    const d = new Date(n.data);
+    if (d.getMonth() !== mesAtual) { if (mesAtual !== -1) h += '</div>'; mesAtual = d.getMonth(); h += `<div class="mes">${MESES_N[mesAtual]}</div><div class="list">`; }
+    h += `<div class="sw" data-sw="${n.linha}"><div class="acoes"><button class="ed" data-ned="${n.linha}">Editar</button><button class="del" data-ndel="${n.linha}">Apagar</button></div>
+      <div class="row" data-ver="${n.linha}"><span class="ico">${ICO_TIPO[n.tipo] || '📄'}</span><div class="main"><div class="t">${esc(n.desc)}</div>
+      <div class="s">${ddmm(d)} · ${esc(n.tipo)} · ${esc(n.pessoa)}</div></div>${n.valor ? `<span class="preco">${brl(n.valor)}</span>` : ''}</div></div>`;
+  });
+  if (mesAtual !== -1) h += '</div>';
+
+  // pacote para o contador
+  if (ns.length) {
+    h += '<h2>Para o contador</h2><div class="list">';
+    if (pacote && pacote.file && pacote.ano === N.ano) h += `<button class="link" id="nShare">📤 Enviar ${esc(pacote.file.name)}</button>`;
+    else h += `<button class="link" id="nPac">${pacote === 'gerando' ? '⏳ Juntando os arquivos…' : '📦 Gerar pacote de ' + N.ano + ' (.zip com tudo + resumo)'}</button>`;
+    h += '</div><p class="foot" style="margin-top:6px;text-align:left;padding:0 4px">O pacote também fica salvo no Google Drive, na pasta do ano.</p>';
+  }
+  h += '<p class="foot">Toque para ver · deslize para a esquerda para editar ou apagar</p>';
+  $('#app').innerHTML = h + tabbar();
+  ligarTabbar();
+  ligarNotas(N);
+}
+
+function formNotaHtml(N) {
+  const f = formNota;
+  const arq = f.arquivo;
+  const pick = arq ? `${arq.thumb ? `<img src="${arq.thumb}" alt="">` : '<span class="ic">📄</span>'}<div><div>${esc(arq.nome)}</div><div class="s">${(arq.tam / 1024).toFixed(0)} KB · tocar para trocar</div></div>`
+    : f.linha ? `<span class="ic">📎</span><div><div>Arquivo já salvo</div><div class="s">editando só os dados</div></div>` : `<span class="ic">📷</span><div><div>Foto ou arquivo</div><div class="s">câmera, fotos ou PDF</div></div>`;
+  return `<div class="nform"><label class="pick" ${f.linha ? '' : 'for="nArq"'}>${pick}</label>
+    ${f.linha ? '' : '<input type="file" id="nArq" accept="image/*,application/pdf" hidden>'}
+    <label class="lb">Tipo</label><div class="chips">${(N.tipos || []).map(t => `<button data-ntipo="${esc(t.nome)}" class="${f.tipo === t.nome ? 'on' : ''}">${ICO_TIPO[t.nome] || ''} ${esc(t.nome)}</button>`).join('')}</div>
+    <label class="lb">De quem</label><div class="chips">${(N.pessoas || []).map(p => `<button data-npes="${esc(p)}" class="${f.pessoa === p ? 'on' : ''}">${esc(p)}</button>`).join('')}</div>
+    <input type="text" id="nDesc" placeholder="Descrição (ex.: Dra. Ana, pediatra)" value="${esc(f.desc)}" autocomplete="off">
+    <div class="duo"><input inputmode="decimal" id="nValor" placeholder="Valor" value="${esc(f.valor)}" autocomplete="off"><input type="date" id="nData" value="${esc(f.data)}"></div>
+    <div class="bts"><button class="btn sec" id="nCancel">Cancelar</button><button class="btn" id="nSalvar" ${f.enviando ? 'disabled' : ''}>${f.enviando ? 'Enviando…' : 'Salvar'}</button></div></div>`;
+}
+
+function ligarNotas(N) {
+  const lerCampos = () => { if (!formNota) return; const g = id => { const el = $(id); return el ? el.value : ''; }; formNota.desc = g('#nDesc'); formNota.valor = g('#nValor'); formNota.data = g('#nData') || formNota.data; };
+  document.querySelectorAll('[data-ano]').forEach(b => b.onclick = () => { anoNotas = +b.dataset.ano; pacote = null; carregarNotas(); });
+  const nn = $('#nNova'); if (nn) nn.onclick = () => novaNota();
+  document.querySelectorAll('[data-ntipo]').forEach(b => b.onclick = () => { lerCampos(); formNota.tipo = b.dataset.ntipo; render(); });
+  document.querySelectorAll('[data-npes]').forEach(b => b.onclick = () => { lerCampos(); formNota.pessoa = b.dataset.npes; render(); });
+  const fa = $('#nArq'); if (fa) fa.onchange = async () => {
+    const file = fa.files[0]; if (!file) return;
+    lerCampos();
+    try { formNota.arquivo = await prepararArquivo(file); if (!formNota.desc) formNota.desc = ''; render(); }
+    catch (e) { alert(e.message); }
+  };
+  const nc = $('#nCancel'); if (nc) nc.onclick = () => { formNota = null; render(); };
+  const ns = $('#nSalvar'); if (ns) ns.onclick = () => { lerCampos(); salvarNota(); };
+  const nsem = $('#nSem'); if (nsem) nsem.onclick = () => { verSemNota = !verSemNota; render(); };
+  document.querySelectorAll('[data-sem]').forEach(b => b.onclick = () => {
+    const g = N.saudeSemNota[+b.dataset.sem];
+    novaNota({ tipo: 'Saúde', desc: g.desc.replace(/ \(\d+ parcelas\)$/, ''), valor: String(g.valor).replace('.', ','), data: isoDia(g.data) });
+  });
+  document.querySelectorAll('[data-ver]').forEach(r => r.onclick = () => { if (r.style.transform) return; verNota(N.notas.find(n => n.linha === +r.dataset.ver)); });
+  document.querySelectorAll('[data-ned]').forEach(b => b.onclick = () => {
+    const n = N.notas.find(x => x.linha === +b.dataset.ned);
+    novaNota({ linha: n.linha, tipo: n.tipo, pessoa: n.pessoa, desc: n.desc, valor: n.valor ? String(n.valor).replace('.', ',') : '', data: isoDia(n.data) });
+  });
+  document.querySelectorAll('[data-ndel]').forEach(b => b.onclick = () => apagarNota(+b.dataset.ndel));
+  const np = $('#nPac'); if (np) np.onclick = gerarPacote;
+  const nsh = $('#nShare'); if (nsh) nsh.onclick = () => compartilhar(pacote.file);
+  ligarSwipe();
+}
+
+/** Foto → JPEG reduzido (até 2200 px); PDF vai como está. */
+function prepararArquivo(file) {
+  return new Promise((ok, erro) => {
+    const MAX = 20 * 1048576;
+    const ehPdf = /pdf/i.test(file.type) || /\.pdf$/i.test(file.name);
+    if (ehPdf) {
+      if (file.size > MAX) return erro(new Error('PDF muito grande (máx. 20 MB).'));
+      const fr = new FileReader();
+      fr.onload = () => ok({ nome: file.name, tam: file.size, b64: String(fr.result).split(',')[1], thumb: null });
+      fr.onerror = () => erro(new Error('Não consegui ler o arquivo.'));
+      return fr.readAsDataURL(file);
+    }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const esc2 = Math.min(1, 2200 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * esc2); c.height = Math.round(img.naturalHeight * esc2);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const dataUrl = c.toDataURL('image/jpeg', 0.82);
+      URL.revokeObjectURL(url);
+      const b64 = dataUrl.split(',')[1];
+      ok({ nome: (file.name || 'foto').replace(/\.\w+$/, '') + '.jpg', tam: Math.round(b64.length * 0.75), b64, thumb: dataUrl });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); erro(new Error('Não consegui abrir essa imagem.')); };
+    img.src = url;
+  });
+}
+
+async function salvarNota() {
+  const f = formNota;
+  if (!f.linha && !f.arquivo) return alert('Escolha a foto ou o arquivo da nota.');
+  if (!f.desc.trim()) { $('#nDesc').focus(); return; }
+  f.enviando = true; render();
+  try {
+    const body = f.linha
+      ? { app: 'editarNota', linha: f.linha, tipo: f.tipo, pessoa: f.pessoa, desc: f.desc, valor: numBR(f.valor), data: f.data, anoTela: anoNotas }
+      : { app: 'nota', arquivo: f.arquivo.b64, nome: f.arquivo.nome, tipo: f.tipo, pessoa: f.pessoa, desc: f.desc, valor: numBR(f.valor), data: f.data, anoTela: anoNotas };
+    const r = await post(body);
+    notas = r.notas; if (anoNotas === new Date().getFullYear()) LS.set('notas', notas);
+    formNota = null; pacote = null; render();
+    if (r.duplicada) alert('Essa nota já estava salva.');
+  } catch (e) { f.enviando = false; render(); alert('Não deu para salvar: ' + e.message); }
+}
+
+async function apagarNota(linha, desfazer) {
+  const n = (notas.notas || []).find(x => x.linha === linha);
+  if (!desfazer) { notas.notas = notas.notas.filter(x => x.linha !== linha); render(); toast('Apagada: ' + (n ? n.desc : ''), () => apagarNota(linha, true)); }
+  try { const r = await post({ app: 'apagarNota', linha, desfazer: !!desfazer, anoTela: anoNotas }); notas = r.notas; pacote = null; if (aba === 'notas') render(); }
+  catch (e) { alert('Não deu: ' + e.message); carregarNotas(); }
+}
+
+function b64ParaFile(b64, nome, mime) {
+  const bin = atob(b64); const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return new File([u], nome, { type: mime });
+}
+async function compartilhar(file) {
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) return await navigator.share({ files: [file], title: file.name });
+  } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+}
+
+async function verNota(n) {
+  if (!n) return;
+  const v = document.createElement('div');
+  v.className = 'viewer';
+  v.innerHTML = `<div class="top"><button id="vFechar">Fechar</button><span class="tt">${esc(n.desc)}</span><button id="vShare" disabled>Enviar</button></div>
+    <div class="corpo"><div class="girando" style="margin-top:40vh"></div></div>`;
+  document.body.appendChild(v);
+  let urlObj = null;
+  $('#vFechar').onclick = () => { if (urlObj) URL.revokeObjectURL(urlObj); v.remove(); };
+  try {
+    const r = await api({ api: 'arquivo', id: n.id });
+    const file = b64ParaFile(r.b64, r.nome, r.mime);
+    urlObj = URL.createObjectURL(file);
+    const corpo = v.querySelector('.corpo');
+    corpo.innerHTML = /pdf/i.test(r.mime) ? `<iframe src="${urlObj}"></iframe>` : `<img src="${urlObj}" alt="">`;
+    const sb = $('#vShare'); sb.disabled = false; sb.onclick = () => compartilhar(file);
+  } catch (e) { v.querySelector('.corpo').innerHTML = `<p class="muted" style="padding:24px">Não consegui abrir: ${esc(e.message)}</p>`; }
+}
+
+async function gerarPacote() {
+  if (pacote === 'gerando') return;
+  const ano = anoNotas;
+  pacote = 'gerando'; render();
+  try {
+    const r = await post({ app: 'pacoteIR', ano });
+    pacote = { ano, file: b64ParaFile(r.b64, r.nome, 'application/zip'), url: r.url };
+  } catch (e) { pacote = null; alert('Não deu para gerar: ' + e.message); }
+  if (aba === 'notas') render();
+}
+
 async function carregar() {
   if (carregando) return;
   carregando = true; render();
@@ -454,7 +701,7 @@ function iniciar() {
   const LIM = 75;
   let y0 = null, dy = 0;
   document.addEventListener('touchstart', e => {
-    if (window.scrollY > 0 || document.querySelector('.editar') || e.target.closest('input,textarea')) { y0 = null; return; }
+    if (window.scrollY > 0 || document.querySelector('.editar,.nform,.viewer') || e.target.closest('input,textarea')) { y0 = null; return; }
     y0 = e.touches[0].clientY; dy = 0;
   }, { passive: true });
   document.addEventListener('touchmove', e => {
@@ -470,7 +717,7 @@ function iniciar() {
     if (y0 === null) return;
     const vai = dy >= LIM; y0 = null;
     ptr.style.opacity = 0; ptr.style.transform = 'translateY(-40px)';
-    if (vai && !carregando) { if (navigator.vibrate) navigator.vibrate(10); carregar(); }
+    if (vai && !carregando) { if (navigator.vibrate) navigator.vibrate(10); if (aba === 'notas') carregarNotas(); else carregar(); }
   });
 })();
 
