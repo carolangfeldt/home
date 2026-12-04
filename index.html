@@ -215,7 +215,7 @@ function render() {
     <div class="bar ${pct > 1 ? 'bad' : pct > .85 ? 'warn' : ''}"><i style="width:${Math.min(100, pct * 100)}%"></i></div>
     <div class="muted" style="font-size:13px">${f.meta ? (pct <= 1 ? 'Restam ' + brl0(f.meta - f.gasto) + ' · ' + Math.round(pct * 100) + '% usado' : 'Passou ' + brl0(f.gasto - f.meta) + ' do orçamento') : ''}</div>
     <div class="kpis"><div class="kpi"><span>Em conta</span><b>${brl0(f.emConta)}</b></div>
-    <div class="kpi"><span>No cartão este mês</span><b>${brl0(f.cartao)}</b></div></div></div>`;
+    <div class="kpi"><span>No cartão este mês</span><b>${brl0(f.cartao)}</b>${f.parcelas ? `<span style="font-size:12px">${brl0(f.parcelas)} são parcelas</span>` : ''}</div></div></div>`;
 
   // agenda (carrossel: um cartão por dia)
   h += '<h2>Agenda</h2><div class="carrossel" id="car">';
