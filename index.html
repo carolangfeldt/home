@@ -157,8 +157,8 @@ const cfg = () => LS.get('cfg') || {};
 
 async function api(params) {
   const c = cfg();
-  const u = c.api + '?' + new URLSearchParams(Object.assign({ k: c.k }, params));
-  const r = await fetch(u, { redirect: 'follow' });
+  const u = c.api + '?' + new URLSearchParams(Object.assign({ k: c.k }, params, { _: Date.now() }));
+  const r = await fetch(u, { redirect: 'follow', cache: 'no-store' });
   const j = await r.json();
   if (j.erro) throw new Error(j.erro);
   return j;
@@ -191,6 +191,7 @@ function telaQuem() {
 }
 
 let estado = LS.get('home');
+let ultimaCarga = 0, diaDaCarga = new Date().toDateString();
 let carregando = false, verTodas = false, verContas = false, aba = 'inicio', lista = 'compras', toastT = null, editando = null;
 
 function render() {
@@ -200,7 +201,9 @@ function render() {
   if (!d) { $('#app').innerHTML = '<header><div><small>&nbsp;</small><h1>Perspective</h1></div></header><div class="card muted">Carregando…</div>'; return; }
   const f = d.financas || {};
   const pct = f.meta ? f.gasto / f.meta : 0;
-  const hoje = new Date(d.hoje);
+  const agora = new Date();
+  const velho = new Date(d.hoje).toDateString() !== agora.toDateString();   // dados de outro dia (app reaberto)
+  const hoje = velho ? agora : new Date(d.hoje);
   const dataLonga = DIAS[hoje.getDay()].replace(/^./, c => c.toUpperCase()) + ', ' + hoje.getDate() + ' de ' + MESES_N[hoje.getMonth()];
   let h = `<header><div><small class="titulo">${esc(TITULO)}</small><h1>${esc(dataLonga)}</h1></div>
     ${carregando ? '<span class="girando" aria-label="Atualizando"></span>' : ''}</header>`;
@@ -569,6 +572,7 @@ function ligarNotas(N) {
     try { formNota.arquivo = await prepararArquivo(file); if (!formNota.desc) formNota.desc = ''; render(); }
     catch (e) { alert(e.message); }
   };
+  [['#nDesc', 'desc'], ['#nValor', 'valor'], ['#nData', 'data']].forEach(([id, k]) => { const el = $(id); if (el) el.oninput = el.onchange = () => { formNota[k] = el.value; }; });
   const nc = $('#nCancel'); if (nc) nc.onclick = () => { formNota = null; render(); };
   const ns = $('#nSalvar'); if (ns) ns.onclick = () => { lerCampos(); salvarNota(); };
   const nsem = $('#nSem'); if (nsem) nsem.onclick = () => { verSemNota = !verSemNota; render(); };
@@ -683,10 +687,12 @@ async function gerarPacote() {
 
 async function carregar() {
   if (carregando) return;
-  carregando = true; render();
+  carregando = true; ultimaCarga = Date.now();
+  const desenhar = () => { if (aba !== 'notas') render(); };   // não redesenha por cima do formulário de notas
+  desenhar();
   try { estado = await api({ api: 'home' }); LS.set('home', estado); }
   catch (e) { if (estado) { estado.avisos = ['Sem conexão com a planilha agora (' + e.message + '). Mostrando os últimos dados.']; } else { $('#app').innerHTML = `<div class="setup"><h1>Ops</h1><p>${esc(e.message)}</p><button class="btn" onclick="location.reload()">Tentar de novo</button><button class="btn sec" onclick="localStorage.clear();location.reload()">Colar o link de novo</button></div>`; carregando = false; return; } }
-  carregando = false; render();
+  carregando = false; desenhar();
 }
 
 function iniciar() {
@@ -721,7 +727,20 @@ function iniciar() {
   });
 })();
 
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cfg().k && cfg().quem) carregar(); });
+// ao voltar para o app (o iPhone às vezes só "acorda" o app, sem recarregar a página)
+function aoVoltar() {
+  if (document.visibilityState !== 'visible' || !cfg().k || !cfg().quem) return;
+  const virouDia = new Date().toDateString() !== diaDaCarga;
+  if (!virouDia && Date.now() - ultimaCarga < 20000) return;
+  diaDaCarga = new Date().toDateString();
+  if (virouDia && aba === 'inicio') render();       // já mostra o dia certo enquanto busca
+  carregar();
+  if (aba === 'notas' && !formNota) carregarNotas();
+}
+document.addEventListener('visibilitychange', aoVoltar);
+window.addEventListener('pageshow', aoVoltar);
+window.addEventListener('focus', aoVoltar);
+setInterval(() => { if (new Date().toDateString() !== diaDaCarga) aoVoltar(); }, 60000);
 iniciar();
 </script>
 </body>
