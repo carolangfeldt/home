@@ -479,7 +479,7 @@ async function carregarNotas() {
 
 function novaNota(pre) {
   const tipos = (notas && notas.tipos) || [{ nome: 'Saúde' }];
-  formNota = Object.assign({ linha: null, tipo: tipos[0].nome, pessoa: cfg().quem || 'Carol', desc: '', valor: '', data: hojeISO(), arquivo: null, enviando: false }, pre || {});
+  formNota = Object.assign({ linha: null, tipo: tipos[0].nome, pessoa: cfg().quem || 'Carol', desc: '', valor: '', data: hojeISO(), arquivo: null, enviando: false, mexeu: {}, leitura: '' }, pre || {});
   render(); window.scrollTo(0, 0);
 }
 
@@ -553,6 +553,9 @@ function formNotaHtml(N) {
     : f.linha ? `<span class="ic">📎</span><div><div>Arquivo já salvo</div><div class="s">editando só os dados</div></div>` : `<span class="ic">📷</span><div><div>Foto ou arquivo</div><div class="s">câmera, fotos ou PDF</div></div>`;
   return `<div class="nform"><label class="pick" ${f.linha ? '' : 'for="nArq"'}>${pick}</label>
     ${f.linha ? '' : '<input type="file" id="nArq" accept="image/*,application/pdf" hidden>'}
+    ${f.leitura === 'lendo' ? '<div class="muted" style="font-size:13px;margin:-4px 2px 10px"><span class="girando" style="width:12px;height:12px;vertical-align:-2px"></span> Lendo a nota…</div>'
+      : f.leitura === 'ok' ? '<div style="font-size:13px;margin:-4px 2px 10px;color:var(--ok)">✨ Preenchi com o que li na nota. Confira antes de salvar.</div>'
+      : f.leitura ? `<div class="muted" style="font-size:13px;margin:-4px 2px 10px">${esc(f.leitura)}</div>` : ''}
     <label class="lb">Tipo</label><div class="chips">${(N.tipos || []).map(t => `<button data-ntipo="${esc(t.nome)}" class="${f.tipo === t.nome ? 'on' : ''}">${ICO_TIPO[t.nome] || ''} ${esc(t.nome)}</button>`).join('')}</div>
     <label class="lb">De quem</label><div class="chips">${(N.pessoas || []).map(p => `<button data-npes="${esc(p)}" class="${f.pessoa === p ? 'on' : ''}">${esc(p)}</button>`).join('')}</div>
     <input type="text" id="nDesc" placeholder="Descrição (ex.: Dra. Ana, pediatra)" value="${esc(f.desc)}" autocomplete="off">
@@ -564,15 +567,17 @@ function ligarNotas(N) {
   const lerCampos = () => { if (!formNota) return; const g = id => { const el = $(id); return el ? el.value : ''; }; formNota.desc = g('#nDesc'); formNota.valor = g('#nValor'); formNota.data = g('#nData') || formNota.data; };
   document.querySelectorAll('[data-ano]').forEach(b => b.onclick = () => { anoNotas = +b.dataset.ano; pacote = null; carregarNotas(); });
   const nn = $('#nNova'); if (nn) nn.onclick = () => novaNota();
-  document.querySelectorAll('[data-ntipo]').forEach(b => b.onclick = () => { lerCampos(); formNota.tipo = b.dataset.ntipo; render(); });
-  document.querySelectorAll('[data-npes]').forEach(b => b.onclick = () => { lerCampos(); formNota.pessoa = b.dataset.npes; render(); });
+  document.querySelectorAll('[data-ntipo]').forEach(b => b.onclick = () => { lerCampos(); formNota.tipo = b.dataset.ntipo; formNota.mexeu.tipo = true; render(); });
+  document.querySelectorAll('[data-npes]').forEach(b => b.onclick = () => { lerCampos(); formNota.pessoa = b.dataset.npes; formNota.mexeu.pessoa = true; render(); });
   const fa = $('#nArq'); if (fa) fa.onchange = async () => {
     const file = fa.files[0]; if (!file) return;
     lerCampos();
-    try { formNota.arquivo = await prepararArquivo(file); if (!formNota.desc) formNota.desc = ''; render(); }
-    catch (e) { alert(e.message); }
+    try { formNota.arquivo = await prepararArquivo(file); }
+    catch (e) { return alert(e.message); }
+    if (formNota.linha) return render();
+    lerNotaAuto(formNota);
   };
-  [['#nDesc', 'desc'], ['#nValor', 'valor'], ['#nData', 'data']].forEach(([id, k]) => { const el = $(id); if (el) el.oninput = el.onchange = () => { formNota[k] = el.value; }; });
+  [['#nDesc', 'desc'], ['#nValor', 'valor'], ['#nData', 'data']].forEach(([id, k]) => { const el = $(id); if (el) el.oninput = el.onchange = () => { formNota[k] = el.value; formNota.mexeu[k] = true; }; });
   const nc = $('#nCancel'); if (nc) nc.onclick = () => { formNota = null; render(); };
   const ns = $('#nSalvar'); if (ns) ns.onclick = () => { lerCampos(); salvarNota(); };
   const nsem = $('#nSem'); if (nsem) nsem.onclick = () => { verSemNota = !verSemNota; render(); };
@@ -618,6 +623,29 @@ function prepararArquivo(file) {
     img.onerror = () => { URL.revokeObjectURL(url); erro(new Error('Não consegui abrir essa imagem.')); };
     img.src = url;
   });
+}
+
+/** Manda o arquivo para o script ler e preenche só o que você ainda não mexeu. */
+async function lerNotaAuto(f) {
+  f.leitura = 'lendo'; render();
+  try {
+    const r = await post({ app: 'lerNota', arquivo: f.arquivo.b64 });
+    if (formNota !== f) return;            // fechou ou trocou de nota enquanto lia
+    let achou = 0;
+    if (r.valor && !f.mexeu.valor) { f.valor = r.valor.toFixed(2).replace('.', ','); achou++; }
+    if (r.data && !f.mexeu.data) { f.data = r.data; achou++; }
+    if (r.desc && !f.mexeu.desc) { f.desc = r.desc; achou++; }
+    if (r.tipo && !f.mexeu.tipo) { f.tipo = r.tipo; achou++; }
+    if (r.pessoa && !f.mexeu.pessoa) { f.pessoa = r.pessoa; achou++; }
+    f.leitura = achou ? 'ok' : 'Não achei os dados nessa nota. Preencha à mão.';
+  } catch (e) {
+    if (formNota !== f) return;
+    f.leitura = 'Não consegui ler a nota (' + e.message + '). Preencha à mão.';
+  }
+  if (aba !== 'notas') return;
+  const foco = document.activeElement && document.activeElement.id;
+  render();
+  if (foco && $('#' + foco)) { const el = $('#' + foco); el.focus(); if (el.setSelectionRange && el.type === 'text') el.setSelectionRange(el.value.length, el.value.length); }
 }
 
 async function salvarNota() {
