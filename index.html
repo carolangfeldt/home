@@ -529,7 +529,7 @@ function renderNotas() {
     if (d.getMonth() !== mesAtual) { if (mesAtual !== -1) h += '</div>'; mesAtual = d.getMonth(); h += `<div class="mes">${MESES_N[mesAtual]}</div><div class="list">`; }
     h += `<div class="sw" data-sw="${n.linha}"><div class="acoes"><button class="ed" data-ned="${n.linha}">Editar</button><button class="del" data-ndel="${n.linha}">Apagar</button></div>
       <div class="row" data-ver="${n.linha}"><span class="ico">${ICO_TIPO[n.tipo] || '📄'}</span><div class="main"><div class="t">${esc(n.desc)}</div>
-      <div class="s">${ddmm(d)} · ${esc(n.tipo)} · ${esc(n.pessoa)}</div></div>${n.valor ? `<span class="preco">${brl(n.valor)}</span>` : ''}</div></div>`;
+      <div class="s">${ddmm(d)} · ${esc(n.tipo)} · ${esc(n.pessoa)}${n.dup ? ' · <span style="color:#ffb340">⚠️ repetida?</span>' : ''}</div></div>${n.valor ? `<span class="preco">${brl(n.valor)}</span>` : ''}</div></div>`;
   });
   if (mesAtual !== -1) h += '</div>';
 
@@ -554,13 +554,14 @@ function formNotaHtml(N) {
   return `<div class="nform"><label class="pick" ${f.linha ? '' : 'for="nArq"'}>${pick}</label>
     ${f.linha ? '' : '<input type="file" id="nArq" accept="image/*,application/pdf" hidden>'}
     ${f.leitura === 'lendo' ? '<div class="muted" style="font-size:13px;margin:-4px 2px 10px"><span class="girando" style="width:12px;height:12px;vertical-align:-2px"></span> Lendo a nota…</div>'
+      : f.leitura === 'dup' ? `<div style="font-size:13px;margin:-4px 2px 10px;color:#ffb340">⚠️ Essa nota já está salva: ${ddmm(new Date(f.jaExiste.data))} · ${esc(f.jaExiste.desc)} · ${brl(f.jaExiste.valor)}</div>`
       : f.leitura === 'ok' ? '<div style="font-size:13px;margin:-4px 2px 10px;color:var(--ok)">✨ Preenchi com o que li na nota. Confira antes de salvar.</div>'
       : f.leitura ? `<div class="muted" style="font-size:13px;margin:-4px 2px 10px">${esc(f.leitura)}</div>` : ''}
     <label class="lb">Tipo</label><div class="chips">${(N.tipos || []).map(t => `<button data-ntipo="${esc(t.nome)}" class="${f.tipo === t.nome ? 'on' : ''}">${ICO_TIPO[t.nome] || ''} ${esc(t.nome)}</button>`).join('')}</div>
     <label class="lb">De quem</label><div class="chips">${(N.pessoas || []).map(p => `<button data-npes="${esc(p)}" class="${f.pessoa === p ? 'on' : ''}">${esc(p)}</button>`).join('')}</div>
     <input type="text" id="nDesc" placeholder="Descrição (ex.: Dra. Ana, pediatra)" value="${esc(f.desc)}" autocomplete="off">
     <div class="duo"><input inputmode="decimal" id="nValor" placeholder="Valor" value="${esc(f.valor)}" autocomplete="off"><input type="date" id="nData" value="${esc(f.data)}"></div>
-    <div class="bts"><button class="btn sec" id="nCancel">Cancelar</button><button class="btn" id="nSalvar" ${f.enviando ? 'disabled' : ''}>${f.enviando ? 'Enviando…' : 'Salvar'}</button></div></div>`;
+    <div class="bts"><button class="btn sec" id="nCancel">Cancelar</button><button class="btn" id="nSalvar" ${f.enviando ? 'disabled' : ''}>${f.enviando ? 'Enviando…' : f.jaExiste ? 'Salvar mesmo assim' : 'Salvar'}</button></div></div>`;
 }
 
 function ligarNotas(N) {
@@ -637,7 +638,9 @@ async function lerNotaAuto(f) {
     if (r.desc && !f.mexeu.desc) { f.desc = r.desc; achou++; }
     if (r.tipo && !f.mexeu.tipo) { f.tipo = r.tipo; achou++; }
     if (r.pessoa && !f.mexeu.pessoa) { f.pessoa = r.pessoa; achou++; }
-    f.leitura = achou ? 'ok' : 'Não achei os dados nessa nota. Preencha à mão.';
+    f.ident = r.ident || '';
+    f.jaExiste = r.jaExiste || null;
+    f.leitura = f.jaExiste ? 'dup' : achou ? 'ok' : 'Não achei os dados nessa nota. Preencha à mão.';
   } catch (e) {
     if (formNota !== f) return;
     f.leitura = 'Não consegui ler a nota (' + e.message + '). Preencha à mão.';
@@ -656,8 +659,13 @@ async function salvarNota() {
   try {
     const body = f.linha
       ? { app: 'editarNota', linha: f.linha, tipo: f.tipo, pessoa: f.pessoa, desc: f.desc, valor: numBR(f.valor), data: f.data, anoTela: anoNotas }
-      : { app: 'nota', arquivo: f.arquivo.b64, nome: f.arquivo.nome, tipo: f.tipo, pessoa: f.pessoa, desc: f.desc, valor: numBR(f.valor), data: f.data, anoTela: anoNotas };
-    const r = await post(body);
+      : { app: 'nota', arquivo: f.arquivo.b64, nome: f.arquivo.nome, tipo: f.tipo, pessoa: f.pessoa, desc: f.desc, valor: numBR(f.valor), data: f.data, anoTela: anoNotas,
+          ident: f.ident || '', forcar: !!f.jaExiste };
+    let r = await post(body);
+    if (r.jaExiste) {
+      if (!confirm('Essa nota já está salva (' + ddmm(new Date(r.jaExiste.data)) + ' · ' + r.jaExiste.desc + ' · ' + brl(r.jaExiste.valor) + '). Salvar mesmo assim?')) { f.enviando = false; f.jaExiste = r.jaExiste; f.leitura = 'dup'; return render(); }
+      r = await post(Object.assign(body, { forcar: true }));
+    }
     notas = r.notas; if (anoNotas === new Date().getFullYear()) LS.set('notas', notas);
     formNota = null; pacote = null; render();
     if (r.duplicada) alert('Essa nota já estava salva.');
