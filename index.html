@@ -752,9 +752,10 @@ function renderMetas() {
   if (!M) { $('#app').innerHTML = h + '<div class="card muted">Carregando…</div>' + tabbar(); ligarTabbar(); return; }
   if (editSaldos) { $('#app').innerHTML = h + formSaldosHtml(M) + tabbar(); ligarTabbar(); ligarSaldos(M); return; }
 
-  const dias = M.atualizado ? Math.floor((Date.now() - new Date(M.atualizado)) / 864e5) : 999;
-  if (dias > 31) h += `<button class="card" id="mAtu" style="width:100%;text-align:left;border:0;color:var(--txt);margin-bottom:14px;background:rgba(255,179,64,.12)">
-    <b style="color:#ffb340">⏰ Hora de atualizar os saldos</b><div class="muted" style="font-size:13px;margin-top:2px">Última atualização ${M.atualizado ? 'em ' + ddmm(new Date(M.atualizado)) : 'nunca'} · toque para atualizar</div></button>`;
+  const ref = M.saldoReal || M.atualizado;
+  const dias = ref ? Math.floor((Date.now() - new Date(ref)) / 864e5) : 999;
+  if (dias > 92) h += `<button class="card" id="mAtu" style="width:100%;text-align:left;border:0;color:var(--txt);margin-bottom:14px;background:rgba(255,179,64,.12)">
+    <b style="color:#ffb340">🔎 Vale conferir os saldos</b><div class="muted" style="font-size:13px;margin-top:2px">O app vem estimando desde ${ref ? ddmm(new Date(ref)) : '—'}. Copie os valores reais do banco quando puder.</div></button>`;
 
   const mesNome = MESES_N[new Date().getMonth()].toLowerCase();
   const pctMes = M.necessarioMes ? M.aportesMes / M.necessarioMes : 0;
@@ -765,7 +766,7 @@ function renderMetas() {
     ${barraMeta(pctMes, pctMes >= 1 ? 'var(--ok)' : 'var(--acc)')}
     <div class="kpis">
       <div class="kpi"><span>Média real (6 meses)</span><b>${brl0(M.media6)}</b><span style="font-size:12px;color:${difMedia >= 0 ? 'var(--ok)' : 'var(--bad)'}">${difMedia >= 0 ? '+' : '−'}${brl0(Math.abs(difMedia))} do plano</span></div>
-      <div class="kpi"><span>Patrimônio nas metas</span><b>${brl0(M.patrimonio)}</b><span style="font-size:12px">saldos de ${M.atualizado ? ddmm(new Date(M.atualizado)) : '—'}</span></div>
+      <div class="kpi"><span>Patrimônio nas metas</span><b>${brl0(M.patrimonio)}</b><span style="font-size:12px">${M.estimadoEm ? 'estimado em ' + ddmm(new Date(M.estimadoEm)) : 'saldos de ' + (M.atualizado ? ddmm(new Date(M.atualizado)) : '—')}</span></div>
     </div>
     ${M.semMeta ? `<div class="muted" style="font-size:12.5px;margin-top:8px">${brl0(M.semMeta)} de aporte este mês sem meta reconhecida</div>` : ''}
   </div>`;
@@ -788,6 +789,8 @@ function renderMetas() {
       ${barraMeta(m.pct, cor, m.pctPlanejado)}
       <div style="display:flex;justify-content:space-between;font-size:12.5px" class="muted"><span>${(m.pct * 100).toLocaleString('pt-BR', { maximumFractionDigits: m.pct < 0.1 ? 1 : 0 })}% concluído</span>${m.pctPlanejado !== null ? '<span>┃ onde deveria estar hoje</span>' : ''}</div>
       ${linha ? `<div style="font-size:14px;margin-top:10px">${linha}</div>` : ''}
+      ${(m.extras || []).map(x => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:13.5px;margin-top:10px;padding:9px 12px;border-radius:10px;background:var(--card2)">
+        <span>+ ${esc(x.nome)} <b>${brl0(x.valor)}</b></span><span class="muted">com ele: ${brl0(m.atual + x.valor)} · ${Math.round((m.atual + x.valor) / m.objetivo * 100)}%</span></div>`).join('')}
       <div class="kpis">
         <div class="kpi"><span>Aporte em ${mesNome}</span><b>${brl0(m.aporteMes)}</b><span style="font-size:12px">de ${brl0(m.aporteNecessario)} necessários</span>
           <div class="bar" style="height:5px;margin:6px 0 0"><i style="display:block;height:100%;width:${Math.min(100, apPct * 100)}%;background:${apPct >= 1 ? 'var(--ok)' : 'var(--acc)'};border-radius:3px"></i></div></div>
@@ -807,7 +810,7 @@ function renderMetas() {
     h += '</div>';
   }
   h += `<button class="btn" id="mAtu2" style="margin:18px 0 6px">Atualizar saldos</button>
-    <p class="foot">O plano (objetivos, prazos e aportes) fica na aba "Metas e Investimentos" da planilha.</p>`;
+    <p class="foot">Todo dia 1º o app estima os saldos (rendimento + aportes do mês). Atualize com o valor real do banco quando quiser.</p>`;
   $('#app').innerHTML = h + tabbar();
   ligarTabbar();
   const abrir = () => { editSaldos = { valores: {}, dolar: String(M.dolar).replace('.', ',') }; render(); window.scrollTo(0, 0); };
@@ -821,7 +824,7 @@ function formSaldosHtml(M) {
     <div class="muted" style="font-size:13px;margin-bottom:12px">Copie do app do banco o saldo de cada investimento. Deixe em branco o que não mudou.</div>`;
   M.carteira.forEach(c => {
     const v = e.valores[c.linha] !== undefined ? e.valores[c.linha] : '';
-    h += `<label class="lb">${esc(c.nome)} <span style="opacity:.7">· ${esc(c.metas)}</span></label>
+    h += `<label class="lb">${esc(c.nome)} <span style="opacity:.7">· ${esc(c.metas)}${c.estimado ? ' · estimado' : ''}</span></label>
       <input inputmode="decimal" data-sl="${c.linha}" placeholder="${c.moeda === 'USD' ? 'US$ ' : 'R$ '}${Number(c.saldo).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}" value="${esc(v)}" autocomplete="off">`;
   });
   h += `<label class="lb">Dólar hoje (R$)</label><input inputmode="decimal" id="mDolar" value="${esc(e.dolar)}" autocomplete="off">
