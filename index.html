@@ -198,6 +198,7 @@ let carregando = false, verTodas = false, verContas = false, aba = 'inicio', lis
 function render() {
   if (aba === 'listas') return renderListas();
   if (aba === 'notas') return renderNotas();
+  if (aba === 'metas') return renderMetas();
   const d = estado;
   if (!d) { $('#app').innerHTML = '<header><div><small>&nbsp;</small><h1>Perspective</h1></div></header><div class="card muted">Carregando…</div>'; return; }
   const f = d.financas || {};
@@ -305,16 +306,18 @@ function render() {
 const ICON = {
   inicio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
   listas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/></svg>',
+  metas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg>',
   notas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h8.5L19 7v14.5H6z"/><path d="M14 2.5V7h5M9 12h6M9 16h6"/></svg>'
 };
 function tabbar() {
   const n = ((estado && estado.listas) || {}).compras;
   return `<nav class="tabbar"><button data-aba="inicio" class="${aba === 'inicio' ? 'on' : ''}">${ICON.inicio}Início</button>
     <button data-aba="listas" class="${aba === 'listas' ? 'on' : ''}">${ICON.listas}Listas${n && n.length ? ' · ' + n.length : ''}</button>
+    <button data-aba="metas" class="${aba === 'metas' ? 'on' : ''}">${ICON.metas}Metas</button>
     <button data-aba="notas" class="${aba === 'notas' ? 'on' : ''}">${ICON.notas}Notas</button></nav>`;
 }
 function ligarTabbar() {
-  document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { aba = b.dataset.aba; render(); window.scrollTo(0, 0); if (aba === 'notas') carregarNotas(); });
+  document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { aba = b.dataset.aba; render(); window.scrollTo(0, 0); if (aba === 'notas') carregarNotas(); if (aba === 'metas') carregarMetas(); });
 }
 
 // ---------- listas ----------
@@ -722,6 +725,124 @@ async function gerarPacote() {
   if (aba === 'notas') render();
 }
 
+// ---------- metas ----------
+let metas = LS.get('metas'), carregandoMetas = false, editSaldos = null;
+const ICO_META = n => { n = String(n).toLowerCase(); return /im[óo]vel|apart|casa/.test(n) ? '🏡' : /aposent/.test(n) ? '🌅' : /filho|otto/.test(n) ? '👶' : /viagem/.test(n) ? '✈️' : /reserva/.test(n) ? '🛟' : /moto/.test(n) ? '🏍️' : /carro/.test(n) ? '🚗' : '🎯'; };
+const mesAno = s => { const d = new Date(s); return ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][d.getMonth()] + '/' + d.getFullYear(); };
+const brlK = v => Math.abs(v) >= 1e6 ? 'R$ ' + (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi' : brl0(v);
+
+async function carregarMetas() {
+  if (carregandoMetas) return;
+  carregandoMetas = true; if (aba === 'metas' && !editSaldos) render();
+  try { metas = await api({ api: 'metas' }); LS.set('metas', metas); }
+  catch (e) { if (aba === 'metas') alert('Não consegui carregar as metas: ' + e.message); }
+  carregandoMetas = false; if (aba === 'metas' && !editSaldos) render();
+}
+
+function barraMeta(pct, cor, marca) {
+  const p = Math.max(0, Math.min(100, pct * 100));
+  const m = marca === null || marca === undefined ? '' : `<div style="position:absolute;left:${Math.min(100, marca * 100)}%;top:-3px;width:2px;height:14px;background:#fff;opacity:.85;border-radius:1px"></div>`;
+  return `<div style="position:relative"><div class="bar"><i style="display:block;height:100%;width:${p < 1 && p > 0 ? 1 : p}%;background:${cor};border-radius:4px"></i></div>${m}</div>`;
+}
+
+function renderMetas() {
+  const M = metas;
+  let h = `<header><div><small class="titulo">${esc(TITULO)}</small><h1>Metas</h1></div>
+    ${carregandoMetas ? '<span class="girando" aria-label="Atualizando"></span>' : ''}</header>`;
+  if (!M) { $('#app').innerHTML = h + '<div class="card muted">Carregando…</div>' + tabbar(); ligarTabbar(); return; }
+  if (editSaldos) { $('#app').innerHTML = h + formSaldosHtml(M) + tabbar(); ligarTabbar(); ligarSaldos(M); return; }
+
+  const dias = M.atualizado ? Math.floor((Date.now() - new Date(M.atualizado)) / 864e5) : 999;
+  if (dias > 31) h += `<button class="card" id="mAtu" style="width:100%;text-align:left;border:0;color:var(--txt);margin-bottom:14px;background:rgba(255,179,64,.12)">
+    <b style="color:#ffb340">⏰ Hora de atualizar os saldos</b><div class="muted" style="font-size:13px;margin-top:2px">Última atualização ${M.atualizado ? 'em ' + ddmm(new Date(M.atualizado)) : 'nunca'} · toque para atualizar</div></button>`;
+
+  const mesNome = MESES_N[new Date().getMonth()].toLowerCase();
+  const pctMes = M.necessarioMes ? M.aportesMes / M.necessarioMes : 0;
+  const difMedia = M.media6 - M.necessarioMes;
+  h += `<div class="card" style="margin-bottom:14px">
+    <div class="muted" style="font-size:14px">Aportes em ${mesNome}</div>
+    <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="big">${brl0(M.aportesMes)}</span><span class="muted" style="font-size:15px">de ${brl0(M.necessarioMes)} / mês</span></div>
+    ${barraMeta(pctMes, pctMes >= 1 ? 'var(--ok)' : 'var(--acc)')}
+    <div class="kpis">
+      <div class="kpi"><span>Média real (6 meses)</span><b>${brl0(M.media6)}</b><span style="font-size:12px;color:${difMedia >= 0 ? 'var(--ok)' : 'var(--bad)'}">${difMedia >= 0 ? '+' : '−'}${brl0(Math.abs(difMedia))} do plano</span></div>
+      <div class="kpi"><span>Patrimônio nas metas</span><b>${brl0(M.patrimonio)}</b><span style="font-size:12px">saldos de ${M.atualizado ? ddmm(new Date(M.atualizado)) : '—'}</span></div>
+    </div>
+    ${M.semMeta ? `<div class="muted" style="font-size:12.5px;margin-top:8px">${brl0(M.semMeta)} de aporte este mês sem meta reconhecida</div>` : ''}
+  </div>`;
+
+  const ativas = M.metas.filter(m => m.ativa && !m.concluida);
+  const concl = M.metas.filter(m => m.concluida);
+  const futuras = M.metas.filter(m => !m.ativa && !m.concluida);
+  if (ativas.length) h += '<h2>Em andamento</h2>';
+  ativas.forEach(m => {
+    const adiant = m.diferenca !== null && m.diferenca >= 0;
+    const tag = m.diferenca === null ? '' : adiant ? '<span class="tag" style="background:rgba(76,214,160,.15);color:var(--ok)">adiantada</span>' : '<span class="tag bad">atrasada</span>';
+    const meses = m.mesesDiferenca ? ` <span class="muted">(~${Math.abs(m.mesesDiferenca)} ${Math.abs(m.mesesDiferenca) === 1 ? 'mês' : 'meses'})</span>` : '';
+    const linha = m.diferenca === null ? '' : adiant ? `<span style="color:var(--ok)">▲ ${brl0(m.diferenca)} à frente do plano</span>${meses}` : `<span style="color:var(--bad)">▼ ${brl0(-m.diferenca)} abaixo do plano</span>${meses}`;
+    const apPct = m.aporteNecessario ? m.aporteMes / m.aporteNecessario : 0;
+    const cor = adiant ? 'var(--acc)' : '#ffb340';
+    h += `<div class="card" style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+        <div><div style="font-size:17px;font-weight:600">${ICO_META(m.nome)} ${esc(m.nome)}</div><div class="muted" style="font-size:13px">${esc(m.investimento)}</div></div>${tag}</div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:12px;gap:8px"><span class="big" style="font-size:26px">${brl0(m.atual)}</span><span class="muted" style="font-size:14px">de ${brlK(m.objetivo)}</span></div>
+      ${barraMeta(m.pct, cor, m.pctPlanejado)}
+      <div style="display:flex;justify-content:space-between;font-size:12.5px" class="muted"><span>${(m.pct * 100).toLocaleString('pt-BR', { maximumFractionDigits: m.pct < 0.1 ? 1 : 0 })}% concluído</span>${m.pctPlanejado !== null ? '<span>┃ onde deveria estar hoje</span>' : ''}</div>
+      ${linha ? `<div style="font-size:14px;margin-top:10px">${linha}</div>` : ''}
+      <div class="kpis">
+        <div class="kpi"><span>Aporte em ${mesNome}</span><b>${brl0(m.aporteMes)}</b><span style="font-size:12px">de ${brl0(m.aporteNecessario)} necessários</span>
+          <div class="bar" style="height:5px;margin:6px 0 0"><i style="display:block;height:100%;width:${Math.min(100, apPct * 100)}%;background:${apPct >= 1 ? 'var(--ok)' : 'var(--acc)'};border-radius:3px"></i></div></div>
+        <div class="kpi"><span>Previsão</span><b>${m.previsao ? mesAno(m.previsao) : '—'}</b><span style="font-size:12px">${m.fimPlano ? 'plano: ' + mesAno(m.fimPlano) : ''}</span></div>
+      </div>
+      <button class="link" data-matu="1" style="margin-top:6px;text-align:center">Atualizar saldo</button>
+    </div>`;
+  });
+  if (concl.length) {
+    h += '<h2>Concluídas</h2><div class="list">';
+    concl.forEach(m => h += `<div class="row"><span class="ico" style="background:rgba(76,214,160,.15)">✓</span><div class="main"><div class="t">${esc(m.nome)}</div><div class="s">${esc(m.investimento)}</div></div><span class="v">${brl0(m.atual)}</span></div>`);
+    h += '</div>';
+  }
+  if (futuras.length) {
+    h += '<h2>Ainda não começaram</h2><div class="list">';
+    futuras.forEach(m => h += `<div class="row"><span class="ico">${ICO_META(m.nome)}</span><div class="main"><div class="t">${esc(m.nome)}</div><div class="s">objetivo ${brl0(m.objetivo)}${m.fimPlano ? ' · até ' + mesAno(m.fimPlano) : ''}</div></div><span class="v">${m.atual ? brl0(m.atual) : ''}</span></div>`);
+    h += '</div>';
+  }
+  h += `<button class="btn" id="mAtu2" style="margin:18px 0 6px">Atualizar saldos</button>
+    <p class="foot">O plano (objetivos, prazos e aportes) fica na aba "Metas e Investimentos" da planilha.</p>`;
+  $('#app').innerHTML = h + tabbar();
+  ligarTabbar();
+  const abrir = () => { editSaldos = { valores: {}, dolar: String(M.dolar).replace('.', ',') }; render(); window.scrollTo(0, 0); };
+  ['#mAtu', '#mAtu2'].forEach(id => { const b = $(id); if (b) b.onclick = abrir; });
+  document.querySelectorAll('[data-matu]').forEach(b => b.onclick = abrir);
+}
+
+function formSaldosHtml(M) {
+  const e = editSaldos;
+  let h = `<div class="nform"><div style="font-size:17px;font-weight:600;margin-bottom:4px">Atualizar saldos</div>
+    <div class="muted" style="font-size:13px;margin-bottom:12px">Copie do app do banco o saldo de cada investimento. Deixe em branco o que não mudou.</div>`;
+  M.carteira.forEach(c => {
+    const v = e.valores[c.linha] !== undefined ? e.valores[c.linha] : '';
+    h += `<label class="lb">${esc(c.nome)} <span style="opacity:.7">· ${esc(c.metas)}</span></label>
+      <input inputmode="decimal" data-sl="${c.linha}" placeholder="${c.moeda === 'USD' ? 'US$ ' : 'R$ '}${Number(c.saldo).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}" value="${esc(v)}" autocomplete="off">`;
+  });
+  h += `<label class="lb">Dólar hoje (R$)</label><input inputmode="decimal" id="mDolar" value="${esc(e.dolar)}" autocomplete="off">
+    <div class="bts"><button class="btn sec" id="mCancel">Cancelar</button><button class="btn" id="mSalvar" ${e.enviando ? 'disabled' : ''}>${e.enviando ? 'Salvando…' : 'Salvar'}</button></div></div>`;
+  return h;
+}
+
+function ligarSaldos(M) {
+  document.querySelectorAll('[data-sl]').forEach(el => el.oninput = () => { editSaldos.valores[el.dataset.sl] = el.value; });
+  const d = $('#mDolar'); if (d) d.oninput = () => { editSaldos.dolar = d.value; };
+  $('#mCancel').onclick = () => { editSaldos = null; render(); };
+  $('#mSalvar').onclick = async () => {
+    const saldos = Object.keys(editSaldos.valores).filter(k => String(editSaldos.valores[k]).trim()).map(k => ({ linha: +k, saldo: numBR(editSaldos.valores[k]) }));
+    editSaldos.enviando = true; render();
+    try {
+      const r = await post({ app: 'saldos', saldos, dolar: numBR(editSaldos.dolar) });
+      delete r.ok; metas = r; LS.set('metas', metas); editSaldos = null; render(); toast('Saldos atualizados ✓');
+    } catch (e) { editSaldos.enviando = false; render(); alert('Não deu para salvar: ' + e.message); }
+  };
+}
+
 async function carregar() {
   if (carregando) return;
   carregando = true; ultimaCarga = Date.now();
@@ -760,7 +881,7 @@ function iniciar() {
     if (y0 === null) return;
     const vai = dy >= LIM; y0 = null;
     ptr.style.opacity = 0; ptr.style.transform = 'translateY(-40px)';
-    if (vai && !carregando) { if (navigator.vibrate) navigator.vibrate(10); if (aba === 'notas') carregarNotas(); else carregar(); }
+    if (vai && !carregando) { if (navigator.vibrate) navigator.vibrate(10); if (aba === 'notas') carregarNotas(); else if (aba === 'metas') carregarMetas(); else carregar(); }
   });
 })();
 
@@ -773,6 +894,7 @@ function aoVoltar() {
   if (virouDia && aba === 'inicio') render();       // já mostra o dia certo enquanto busca
   carregar();
   if (aba === 'notas' && !formNota) carregarNotas();
+  if (aba === 'metas' && !editSaldos) carregarMetas();
 }
 document.addEventListener('visibilitychange', aoVoltar);
 window.addEventListener('pageshow', aoVoltar);
