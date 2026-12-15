@@ -768,7 +768,7 @@ async function compartilhar(file) {
 }
 
 // ---------- Saldo por conta (só no app) ----------
-const ICO_CONTA = { 'BB': '🟡', 'Inter': '🟠', 'Alelo Refeição': '🍽️', 'Alelo Alimentação': '🛒', 'Alelo (sem tipo)': '❔' };
+const ICO_CONTA = { 'BB': '🟡', 'Inter': '🟠', 'Bradesco': '🔴', 'Alelo Refeição': '🍽️', 'Alelo Alimentação': '🛒' };
 let contaAberta = null, contaEditando = null;
 function abrirContas() {
   let v = document.querySelector('.viewer.contas');
@@ -787,13 +787,12 @@ function abrirContas() {
     const ab = contaAberta === c.conta, ed = contaEditando === c.conta;
     h += `<div class="card" style="margin-bottom:12px"><div data-cab="${esc(c.conta)}" style="display:flex;align-items:center;gap:10px;cursor:pointer">
       <span style="font-size:22px">${ICO_CONTA[c.conta] || '🏦'}</span><div style="flex:1"><div style="font-weight:600">${esc(c.conta)}</div>
-      <div class="muted" style="font-size:12px">${c.base ? 'banco ' + brl(c.base.v) + ' em ' + dd(c.base.d) + (c.nDepois ? ' + ' + c.nDepois + ' lançamento' + (c.nDepois > 1 ? 's' : '') + ' depois' : '') : c.aviso ? 'sem conta definida' : 'estimado desde 01/01 · digite o saldo do banco'}</div></div>
-      <div style="text-align:right"><div style="font-size:19px;font-weight:600;${c.estimado < 0 ? 'color:var(--bad)' : ''}">${brl(c.estimado)}</div>${c.futuros ? `<div class="muted" style="font-size:11px">${c.futuros < 0 ? '−' : '+'}${brl(Math.abs(c.futuros))} ainda este ano</div>` : ''}</div></div>`;
-    if (c.aviso) h += `<div class="aviso" style="margin:10px 0 0">${esc(c.aviso)}</div>`;
+      <div class="muted" style="font-size:12px">${[c.ultExtrato ? 'extrato até ' + dd(c.ultExtrato) : 'sem extrato', c.nPlan ? '+ ' + c.nPlan + ' da planilha' : '', c.base ? 'conferido em ' + dd(c.base.d) : ''].filter(Boolean).join(' · ')}</div></div>
+      <div style="text-align:right"><div style="font-size:19px;font-weight:600;${c.estimado < 0 ? 'color:var(--bad)' : ''}">${brl(c.estimado)}</div></div></div>`;
     if (c.conf && Math.abs(c.conf.dif) >= 0.01) {
       const falta = c.conf.dif < 0;
-      h += `<div class="aviso" style="margin:10px 0 0;${falta ? '' : 'background:var(--acc-bg)'}">${falta ? '🔎' : '➕'} Na conferência de ${dd(c.base.d)}, o banco tinha <b>${brl(Math.abs(c.conf.dif))} ${falta ? 'a menos' : 'a mais'}</b> do que a planilha previa (desde ${dd(c.conf.desde)}). ${falta ? 'Pode ter gasto sem lançar.' : 'Pode ter receita sem lançar, ou gasto lançado na conta errada.'}</div>`;
-    } else if (c.conf) h += `<div class="muted" style="font-size:12px;margin-top:8px">✅ Bateu com a planilha na conferência de ${dd(c.base.d)}.</div>`;
+      h += `<div class="aviso" style="margin:10px 0 0;${falta ? '' : 'background:var(--acc-bg)'}">${falta ? '🔎' : '➕'} Na conferência de ${dd(c.base.d)}, o banco tinha <b>${brl(Math.abs(c.conf.dif))} ${falta ? 'a menos' : 'a mais'}</b> do que o app calculava. ${falta ? 'Pode ter gasto sem lançar ou extrato faltando.' : 'Pode ter receita sem lançar ou rendimento.'}</div>`;
+    } else if (c.conf) h += `<div class="muted" style="font-size:12px;margin-top:8px">✅ Bateu na conferência de ${dd(c.base.d)}.</div>`;
     if (CONTAS_EDIT.indexOf(c.conta) !== -1) {
       if (ed) h += `<div style="margin-top:10px"><input type="text" inputmode="decimal" id="cVal" placeholder="Saldo no banco agora" style="display:block;width:100%;box-sizing:border-box;margin:0 0 12px;padding:13px 14px;border:0;border-radius:12px;background:#2c2c2e;color:var(--txt);font:16px -apple-system,system-ui,sans-serif"><button class="btn" id="cSalvar" style="margin:0">Salvar</button></div>
         ${c.conta === 'BB' ? '<div class="muted" style="font-size:12px;margin-top:6px">Some o Rende Fácil, se tiver.</div>' : ''}`;
@@ -802,10 +801,10 @@ function abrirContas() {
     if (ab) {
       h += `<div style="margin-top:8px">`;
       if (!c.ultimos.length) h += '<div class="empty" style="padding:8px 0">Nada lançado nesta conta.</div>';
-      c.ultimos.forEach(m => h += `<div style="display:flex;gap:10px;padding:7px 0;border-top:.5px solid var(--line);font-size:14px;${m.novo ? '' : 'opacity:.55'}">
-        <span class="muted" style="width:42px">${dd(m.d)}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.t)}</span>
+      c.ultimos.forEach(m => h += `<div style="display:flex;gap:10px;padding:7px 0;border-top:.5px solid var(--line);font-size:14px">
+        <span class="muted" style="width:42px">${dd(m.d)}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${m.ext ? '' : '<span class="tag warn" style="font-size:11px;padding:1px 6px;margin-right:4px">planilha</span>'}${esc(m.t)}</span>
         <span style="color:${m.v > 0 ? 'var(--ok)' : 'var(--txt)'}">${m.v > 0 ? '+' : '−'}${brl(Math.abs(m.v))}</span></div>`);
-      h += `<div class="muted" style="font-size:11px;margin-top:6px">Mais claros: antes do último saldo do banco.</div></div>`;
+      h += `</div>`;
     }
     h += `</div>`;
   });
@@ -822,7 +821,7 @@ function abrirContas() {
     catch (e) { alert('Não deu: ' + e.message); sv.disabled = false; sv.textContent = 'Salvar'; }
   };
 }
-const CONTAS_EDIT = ['BB', 'Inter', 'Alelo Refeição', 'Alelo Alimentação'];
+const CONTAS_EDIT = ['BB', 'Inter', 'Bradesco', 'Alelo Refeição', 'Alelo Alimentação'];
 function fecharContas() { const v = document.querySelector('.viewer.contas'); if (v) v.remove(); contaAberta = null; contaEditando = null; }
 
 async function verNota(n) {
