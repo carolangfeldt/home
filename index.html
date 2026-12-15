@@ -497,6 +497,20 @@ function renderNotas() {
   if (formNota) h += formNotaHtml(N);
   else h += `<button class="btn" id="nNova" style="margin:0 0 14px">＋ Adicionar nota ou recibo</button>`;
 
+  // notas que chegaram pelo atalho (lidas sozinhas): conferir
+  const pend = (N.notas || []).filter(n => n.conferir);
+  if (pend.length && !formNota) {
+    h += `<h2 style="margin-top:4px">📥 Para conferir (${pend.length})</h2><div class="list">`;
+    pend.forEach(n => {
+      h += `<div class="row" style="flex-wrap:wrap"><span class="ico">${ICO_TIPO[n.tipo] || '📄'}</span><div class="main" data-ver="${n.linha}"><div class="t">${esc(n.desc)}</div>
+        <div class="s">${ddmm(new Date(n.data))} · ${esc(n.tipo)} · ${esc(n.pessoa)}${n.valor ? ' · ' + brl(n.valor) : ' · <span style="color:#ffb340">sem valor</span>'}</div></div>
+        <div style="display:flex;gap:8px;width:100%;margin-top:8px;padding-left:40px">
+          <button class="tag acc" style="border:0;font:inherit;font-size:13px;padding:6px 12px" data-nok="${n.linha}">✓ Está certo</button>
+          <button class="tag" style="border:0;font:inherit;font-size:13px;padding:6px 12px" data-ned="${n.linha}">Corrigir</button></div></div>`;
+    });
+    h += `</div><p class="foot" style="margin-top:6px;text-align:left;padding:0 4px">Chegaram pelo menu Compartilhar e foram preenchidas lendo o arquivo. Toque na nota para ver o arquivo.</p>`;
+  } else if (N.conferir && !pend.length && !formNota) h += `<p class="foot" style="text-align:left;padding:0 4px">📥 ${N.conferir} nota(s) para conferir em outro ano.</p>`;
+
   // resumo para o IR
   const irs = (N.porTipo || []).filter(t => t.ir), outros = (N.porTipo || []).filter(t => !t.ir && t.n);
   h += `<div class="card"><div class="irtot"><span class="muted" style="font-size:14px">Para o Imposto de Renda ${N.ano}</span></div>
@@ -533,7 +547,7 @@ function renderNotas() {
     if (d.getMonth() !== mesAtual) { if (mesAtual !== -1) h += '</div>'; mesAtual = d.getMonth(); h += `<div class="mes">${MESES_N[mesAtual]}</div><div class="list">`; }
     h += `<div class="sw" data-sw="${n.linha}"><div class="acoes"><button class="ed" data-ned="${n.linha}">Editar</button><button class="del" data-ndel="${n.linha}">Apagar</button></div>
       <div class="row" data-ver="${n.linha}"><span class="ico">${ICO_TIPO[n.tipo] || '📄'}</span><div class="main"><div class="t">${esc(n.desc)}</div>
-      <div class="s">${ddmm(d)} · ${esc(n.tipo)} · ${esc(n.pessoa)}${n.dup ? ' · <span style="color:#ffb340">⚠️ repetida?</span>' : ''}</div></div>${n.valor ? `<span class="preco">${brl(n.valor)}</span>` : ''}</div></div>`;
+      <div class="s">${ddmm(d)} · ${esc(n.tipo)} · ${esc(n.pessoa)}${n.conferir ? ' · <span style="color:#ffb340">📥 conferir</span>' : ''}${n.dup ? ' · <span style="color:#ffb340">⚠️ repetida?</span>' : ''}</div></div>${n.valor ? `<span class="preco">${brl(n.valor)}</span>` : ''}</div></div>`;
   });
   if (mesAtual !== -1) h += '</div>';
 
@@ -596,6 +610,11 @@ function ligarNotas(N) {
     novaNota({ linha: n.linha, tipo: n.tipo, pessoa: n.pessoa, desc: n.desc, valor: n.valor ? String(n.valor).replace('.', ',') : '', data: isoDia(n.data) });
   });
   document.querySelectorAll('[data-ndel]').forEach(b => b.onclick = () => apagarNota(+b.dataset.ndel));
+  document.querySelectorAll('[data-nok]').forEach(b => b.onclick = async () => {
+    b.disabled = true; b.textContent = '…';
+    try { const r = await post({ app: 'conferirNota', linha: +b.dataset.nok, anoTela: anoNotas }); notas = r.notas; if (anoNotas === new Date().getFullYear()) LS.set('notas', notas); render(); }
+    catch (e) { b.disabled = false; b.textContent = '✓ Está certo'; alert('Não deu: ' + e.message); }
+  });
   const np = $('#nPac'); if (np) np.onclick = gerarPacote;
   const nsh = $('#nShare'); if (nsh) nsh.onclick = () => compartilhar(pacote.file);
   ligarSwipe();
