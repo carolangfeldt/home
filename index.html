@@ -215,7 +215,7 @@ function render() {
     <div class="big">${brl0(f.gasto)} <span class="muted" style="font-size:16px;font-weight:400">de ${brl0(f.meta)}</span></div>
     <div class="bar ${pct > 1 ? 'bad' : pct > .85 ? 'warn' : ''}"><i style="width:${Math.min(100, pct * 100)}%"></i></div>
     <div class="muted" style="font-size:13px">${f.meta ? (pct <= 1 ? 'Restam ' + brl0(f.meta - f.gasto) + ' · ' + Math.round(pct * 100) + '% usado' : 'Passou ' + brl0(f.gasto - f.meta) + ' do orçamento') : ''}</div>
-    <div class="kpis"><div class="kpi"><span>Em conta</span><b>${brl0(f.emConta)}</b></div>
+    <div class="kpis"><div class="kpi" id="kConta" style="cursor:pointer"><span>Em conta ›</span><b>${brl0(f.emConta)}</b>${f.contas ? '<span style="font-size:12px">ver por conta</span>' : ''}</div>
     <div class="kpi"><span>No cartão este mês</span><b>${brl0(f.cartao)}</b>${f.parcelas ? `<span style="font-size:12px">${brl0(f.parcelas)} são parcelas</span>` : ''}</div></div></div>`;
 
   // agenda (carrossel: um cartão por dia)
@@ -292,6 +292,7 @@ function render() {
   h += `<div class="foot">Atualizado ${new Date(d.gerado).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${esc(cfg().quem || '')}</div>`;
   $('#app').innerHTML = h + tabbar();
   ligarTabbar();
+  const kc = $('#kConta'); if (kc && f.contas) kc.onclick = () => abrirContas();
 
   const car = $('#car');
   if (car) car.onscroll = () => { const w = car.firstElementChild.offsetWidth + 10; const i = Math.round(car.scrollLeft / w); document.querySelectorAll('#pts i').forEach((p, k) => p.classList.toggle('on', k === i)); };
@@ -763,6 +764,64 @@ async function compartilhar(file) {
   } catch (e) { if (e.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
 }
+
+// ---------- Saldo por conta (só no app) ----------
+const ICO_CONTA = { 'BB': '🟡', 'Inter': '🟠', 'Alelo Refeição': '🍽️', 'Alelo Alimentação': '🛒', 'Alelo (sem tipo)': '❔' };
+let contaAberta = null, contaEditando = null;
+function abrirContas() {
+  let v = document.querySelector('.viewer.contas');
+  if (!v) {
+    v = document.createElement('div'); v.className = 'viewer contas';
+    document.body.appendChild(v);
+    history.pushState({ contas: 1 }, '');
+    window.addEventListener('popstate', fecharContas, { once: true });
+  }
+  const cs = (estado.financas && estado.financas.contas) || [];
+  const dd = iso => ddmm(new Date(iso));
+  let h = `<div class="top"><button id="cFechar">Fechar</button><span class="tt">Saldo por conta</span><span style="width:60px"></span></div><div class="corpo" style="display:block;padding:0 16px 40px">`;
+  const total = cs.reduce((t, c) => t + c.estimado, 0);
+  h += `<div class="muted" style="font-size:13px;margin:4px 4px 12px">Soma das contas hoje: <b style="color:var(--txt)">${brl(total)}</b>. Só no app: a planilha não muda.</div>`;
+  cs.forEach(c => {
+    const ab = contaAberta === c.conta, ed = contaEditando === c.conta;
+    h += `<div class="card" style="margin-bottom:12px"><div data-cab="${esc(c.conta)}" style="display:flex;align-items:center;gap:10px;cursor:pointer">
+      <span style="font-size:22px">${ICO_CONTA[c.conta] || '🏦'}</span><div style="flex:1"><div style="font-weight:600">${esc(c.conta)}</div>
+      <div class="muted" style="font-size:12px">${c.base ? 'banco ' + brl(c.base.v) + ' em ' + dd(c.base.d) + (c.nDepois ? ' + ' + c.nDepois + ' lançamento' + (c.nDepois > 1 ? 's' : '') + ' depois' : '') : c.aviso ? 'sem conta definida' : 'estimado desde 01/01 · digite o saldo do banco'}</div></div>
+      <div style="text-align:right"><div style="font-size:19px;font-weight:600;${c.estimado < 0 ? 'color:var(--bad)' : ''}">${brl(c.estimado)}</div>${c.futuros ? `<div class="muted" style="font-size:11px">${c.futuros < 0 ? '−' : '+'}${brl(Math.abs(c.futuros))} ainda este ano</div>` : ''}</div></div>`;
+    if (c.aviso) h += `<div class="aviso" style="margin:10px 0 0">${esc(c.aviso)}</div>`;
+    if (c.conf && Math.abs(c.conf.dif) >= 0.01) {
+      const falta = c.conf.dif < 0;
+      h += `<div class="aviso" style="margin:10px 0 0;${falta ? '' : 'background:var(--acc-bg)'}">${falta ? '🔎' : '➕'} Na conferência de ${dd(c.base.d)}, o banco tinha <b>${brl(Math.abs(c.conf.dif))} ${falta ? 'a menos' : 'a mais'}</b> do que a planilha previa (desde ${dd(c.conf.desde)}). ${falta ? 'Pode ter gasto sem lançar.' : 'Pode ter receita sem lançar, ou gasto lançado na conta errada.'}</div>`;
+    } else if (c.conf) h += `<div class="muted" style="font-size:12px;margin-top:8px">✅ Bateu com a planilha na conferência de ${dd(c.base.d)}.</div>`;
+    if (CONTAS_EDIT.indexOf(c.conta) !== -1) {
+      if (ed) h += `<div class="duo" style="margin-top:10px"><input type="text" inputmode="decimal" id="cVal" placeholder="Saldo no banco agora"><button class="btn" id="cSalvar" style="margin:0">Salvar</button></div>
+        ${c.conta === 'BB' ? '<div class="muted" style="font-size:12px;margin-top:6px">Some o Rende Fácil, se tiver.</div>' : ''}`;
+      else h += `<button class="link" data-cedit="${esc(c.conta)}" style="padding:10px 0 0">Conferir com o saldo do banco</button>`;
+    }
+    if (ab) {
+      h += `<div style="margin-top:8px">`;
+      if (!c.ultimos.length) h += '<div class="empty" style="padding:8px 0">Nada lançado nesta conta.</div>';
+      c.ultimos.forEach(m => h += `<div style="display:flex;gap:10px;padding:7px 0;border-top:.5px solid var(--line);font-size:14px;${m.novo ? '' : 'opacity:.55'}">
+        <span class="muted" style="width:42px">${dd(m.d)}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.t)}</span>
+        <span style="color:${m.v > 0 ? 'var(--ok)' : 'var(--txt)'}">${m.v > 0 ? '+' : '−'}${brl(Math.abs(m.v))}</span></div>`);
+      h += `<div class="muted" style="font-size:11px;margin-top:6px">Mais claros: antes do último saldo do banco.</div></div>`;
+    }
+    h += `</div>`;
+  });
+  h += `<p class="foot" style="text-align:left">Como cada lançamento vai para uma conta: comentário com "refeição"/"alimentação" ou "inter"; o banco que o bot viu (Apple Pay, print, extrato); o resto vai para o BB, incluindo a fatura do Cartão BB no dia do vencimento. Toque numa conta para ver os lançamentos.</p></div>`;
+  v.innerHTML = h;
+  $('#cFechar').onclick = () => history.back();
+  v.querySelectorAll('[data-cab]').forEach(b => b.onclick = () => { contaAberta = contaAberta === b.dataset.cab ? null : b.dataset.cab; abrirContas(); });
+  v.querySelectorAll('[data-cedit]').forEach(b => b.onclick = () => { contaEditando = b.dataset.cedit; abrirContas(); setTimeout(() => { const i = $('#cVal'); if (i) i.focus(); }, 50); });
+  const sv = $('#cSalvar');
+  if (sv) sv.onclick = async () => {
+    const val = $('#cVal').value.trim(); if (!val) return;
+    sv.disabled = true; sv.textContent = '…';
+    try { const r = await post({ app: 'saldoConta', conta: contaEditando, valor: val }); estado.financas.contas = r.contas; LS.set('home', estado); contaEditando = null; abrirContas(); }
+    catch (e) { alert('Não deu: ' + e.message); sv.disabled = false; sv.textContent = 'Salvar'; }
+  };
+}
+const CONTAS_EDIT = ['BB', 'Inter', 'Alelo Refeição', 'Alelo Alimentação'];
+function fecharContas() { const v = document.querySelector('.viewer.contas'); if (v) v.remove(); contaAberta = null; contaEditando = null; }
 
 async function verNota(n) {
   if (!n) return;
