@@ -481,12 +481,23 @@ async function carregarNotas() {
   carregandoNotas = false; if (aba === 'notas') render();
 }
 
+// garantia: "90" dias / "1a" anos a partir da data da nota → yyyy-mm-dd
+const somaGarantia = (dataISO, g) => {
+  const [y, m, d] = String(dataISO || hojeISO()).split('-').map(Number);
+  const anos = /a$/.test(g) ? parseInt(g, 10) : 0, dias = anos ? 0 : parseInt(g, 10) || 90;
+  const x = new Date(y + anos, m - 1, d + dias);
+  return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+};
+const ddmmaa = d => ddmm(d) + '/' + String(d.getFullYear()).slice(2);
+const diasAte = iso => Math.round((new Date(iso) - new Date(hojeISO() + 'T00:00:00')) / 864e5);
+
 function novaNota(pre) {
   const tipos = (notas && notas.tipos) || [{ nome: 'Saúde' }];
   formNota = Object.assign({ linha: null, tipo: tipos[0].nome, pessoa: cfg().quem || 'Carol', desc: '', valor: '', data: hojeISO(), arquivo: null, enviando: false, mexeu: {}, leitura: '' }, pre || {});
   render(); window.scrollTo(0, 0);
 }
 
+let verVencidas = false;
 function renderNotas() {
   const N = notas;
   let h = `<header><div><small class="titulo">${esc(TITULO)}</small><h1>Notas</h1></div>
@@ -524,6 +535,28 @@ function renderNotas() {
   });
   h += '</div>';
 
+  // garantias (de todos os anos)
+  const gars = N.garantias || [];
+  if (gars.length) {
+    const ativas = gars.filter(g => diasAte(g.ate) >= 0), venc = gars.filter(g => diasAte(g.ate) < 0);
+    h += `<h2>🛡️ Em garantia</h2><div class="list">`;
+    if (!ativas.length) h += '<div class="empty">Nenhuma garantia valendo agora.</div>';
+    ativas.forEach(g => {
+      const d = diasAte(g.ate), cor = d <= 15 ? '#ffb340' : 'var(--ok)';
+      h += `<div class="row" data-gver="${g.linha}"><span class="ico">🧾</span><div class="main"><div class="t">${esc(g.desc)}</div>
+        <div class="s">comprado ${ddmmaa(new Date(g.data))} · vale até ${ddmmaa(new Date(g.ate))}</div></div>
+        <span class="v" style="color:${cor};font-size:13px;text-align:right">${d === 0 ? 'vence hoje' : d === 1 ? 'falta 1 dia' : d < 60 ? 'faltam ' + d + ' dias' : 'faltam ' + Math.round(d / 30) + ' meses'}</span></div>`;
+    });
+    if (venc.length) {
+      h += `<button class="link" id="nVenc">${verVencidas ? 'Esconder vencidas' : 'Vencidas (' + venc.length + ')'}</button>`;
+      if (verVencidas) {
+        venc.slice().reverse().forEach(g => { h += `<div class="row" data-gver="${g.linha}" style="opacity:.6"><span class="ico">🧾</span><div class="main"><div class="t">${esc(g.desc)}</div><div class="s">venceu ${ddmmaa(new Date(g.ate))}</div></div></div>`; });
+        h += `<button class="link" id="nApVenc" style="color:#ff6b5f">🗑️ ${venc.length === 1 ? 'Apagar a vencida' : 'Apagar as ' + venc.length + ' vencidas'}</button>`;
+      }
+    }
+    h += `</div><p class="foot" style="margin-top:6px;text-align:left;padding:0 4px">Sem prazo informado, conto 90 dias da compra (garantia legal para produtos duráveis). Para mudar, deslize a nota e toque em Editar.</p>`;
+  }
+
   // gastos de saúde sem recibo
   const sem = N.saudeSemNota || [];
   if (sem.length) {
@@ -547,7 +580,7 @@ function renderNotas() {
     if (d.getMonth() !== mesAtual) { if (mesAtual !== -1) h += '</div>'; mesAtual = d.getMonth(); h += `<div class="mes">${MESES_N[mesAtual]}</div><div class="list">`; }
     h += `<div class="sw" data-sw="${n.linha}"><div class="acoes"><button class="ed" data-ned="${n.linha}">Editar</button><button class="del" data-ndel="${n.linha}">Apagar</button></div>
       <div class="row" data-ver="${n.linha}"><span class="ico">${ICO_TIPO[n.tipo] || '📄'}</span><div class="main"><div class="t">${esc(n.desc)}</div>
-      <div class="s">${ddmm(d)} · ${esc(n.tipo)} · ${esc(n.pessoa)}${n.conferir ? ' · <span style="color:#ffb340">📥 conferir</span>' : ''}${n.dup ? ' · <span style="color:#ffb340">⚠️ repetida?</span>' : ''}</div></div>${n.valor ? `<span class="preco">${brl(n.valor)}</span>` : ''}</div></div>`;
+      <div class="s">${ddmm(d)} · ${esc(n.tipo)} · ${esc(n.pessoa)}${n.conferir ? ' · <span style="color:#ffb340">📥 conferir</span>' : ''}${n.ate ? ' · ' + (diasAte(n.ate) < 0 ? 'garantia vencida' : 'garantia até ' + ddmmaa(new Date(n.ate))) : ''}${n.dup ? ' · <span style="color:#ffb340">⚠️ repetida?</span>' : ''}</div></div>${n.valor ? `<span class="preco">${brl(n.valor)}</span>` : ''}</div></div>`;
   });
   if (mesAtual !== -1) h += '</div>';
 
@@ -577,6 +610,9 @@ function formNotaHtml(N) {
       : f.leitura ? `<div class="muted" style="font-size:13px;margin:-4px 2px 10px">${esc(f.leitura)}</div>` : ''}
     <label class="lb">Tipo</label><div class="chips">${(N.tipos || []).map(t => `<button data-ntipo="${esc(t.nome)}" class="${f.tipo === t.nome ? 'on' : ''}">${ICO_TIPO[t.nome] || ''} ${esc(t.nome)}</button>`).join('')}</div>
     <label class="lb">De quem</label><div class="chips">${(N.pessoas || []).map(p => `<button data-npes="${esc(p)}" class="${f.pessoa === p ? 'on' : ''}">${esc(p)}</button>`).join('')}</div>
+    ${f.tipo === 'Garantias' ? `<label class="lb">Garantia</label><div class="chips">${[['30', '30 dias'], ['90', '90 dias'], ['1a', '1 ano'], ['2a', '2 anos']].map(([g, t]) =>
+      `<button data-ngar="${g}" class="${f.garantia === somaGarantia(f.data, g) ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <div class="duo" style="align-items:center"><span class="muted" style="font-size:14px;padding-left:4px">Vale até</span><input type="date" id="nGar" value="${esc(f.garantia || somaGarantia(f.data, '90'))}"></div>` : ''}
     <input type="text" id="nDesc" placeholder="Descrição (ex.: Dra. Ana, pediatra)" value="${esc(f.desc)}" autocomplete="off">
     <div class="duo"><input inputmode="decimal" id="nValor" placeholder="Valor" value="${esc(f.valor)}" autocomplete="off"><input type="date" id="nData" value="${esc(f.data)}"></div>
     <div class="bts"><button class="btn sec" id="nCancel">Cancelar</button><button class="btn" id="nSalvar" ${f.enviando ? 'disabled' : ''}>${f.enviando ? 'Enviando…' : f.jaExiste ? 'Salvar mesmo assim' : 'Salvar'}</button></div></div>`;
@@ -587,6 +623,8 @@ function ligarNotas(N) {
   document.querySelectorAll('[data-ano]').forEach(b => b.onclick = () => { anoNotas = +b.dataset.ano; pacote = null; carregarNotas(); });
   const nn = $('#nNova'); if (nn) nn.onclick = () => novaNota();
   document.querySelectorAll('[data-ntipo]').forEach(b => b.onclick = () => { lerCampos(); formNota.tipo = b.dataset.ntipo; formNota.mexeu.tipo = true; render(); });
+  document.querySelectorAll('[data-ngar]').forEach(b => b.onclick = () => { lerCampos(); formNota.garantia = somaGarantia(formNota.data, b.dataset.ngar); formNota.mexeu.garantia = true; render(); });
+  const ng = $('#nGar'); if (ng) ng.onchange = () => { formNota.garantia = ng.value; formNota.mexeu.garantia = true; };
   document.querySelectorAll('[data-npes]').forEach(b => b.onclick = () => { lerCampos(); formNota.pessoa = b.dataset.npes; formNota.mexeu.pessoa = true; render(); });
   const fa = $('#nArq'); if (fa) fa.onchange = async () => {
     const file = fa.files[0]; if (!file) return;
@@ -607,13 +645,24 @@ function ligarNotas(N) {
   document.querySelectorAll('[data-ver]').forEach(r => r.onclick = () => { if (r.style.transform) return; verNota(N.notas.find(n => n.linha === +r.dataset.ver)); });
   document.querySelectorAll('[data-ned]').forEach(b => b.onclick = () => {
     const n = N.notas.find(x => x.linha === +b.dataset.ned);
-    novaNota({ linha: n.linha, tipo: n.tipo, pessoa: n.pessoa, desc: n.desc, valor: n.valor ? String(n.valor).replace('.', ',') : '', data: isoDia(n.data) });
+    novaNota({ linha: n.linha, tipo: n.tipo, pessoa: n.pessoa, desc: n.desc, valor: n.valor ? String(n.valor).replace('.', ',') : '', data: isoDia(n.data), garantia: n.ate ? isoDia(n.ate) : '' });
   });
   document.querySelectorAll('[data-ndel]').forEach(b => b.onclick = () => apagarNota(+b.dataset.ndel));
   document.querySelectorAll('[data-nok]').forEach(b => b.onclick = async () => {
     b.disabled = true; b.textContent = '…';
     try { const r = await post({ app: 'conferirNota', linha: +b.dataset.nok, anoTela: anoNotas }); notas = r.notas; if (anoNotas === new Date().getFullYear()) LS.set('notas', notas); render(); }
     catch (e) { b.disabled = false; b.textContent = '✓ Está certo'; alert('Não deu: ' + e.message); }
+  });
+  const nv = $('#nVenc'); if (nv) nv.onclick = () => { verVencidas = !verVencidas; render(); };
+  const nav = $('#nApVenc'); if (nav) nav.onclick = async () => {
+    if (!confirm('Apagar as garantias vencidas? Os arquivos vão para a lixeira do Google Drive (dá para recuperar por 30 dias).')) return;
+    nav.textContent = '⏳ Apagando…';
+    try { const r = await post({ app: 'apagarVencidas', anoTela: anoNotas }); notas = r.notas; if (anoNotas === new Date().getFullYear()) LS.set('notas', notas); verVencidas = false; render(); alert(r.n + ' garantia(s) vencida(s) apagada(s).'); }
+    catch (e) { alert('Não deu: ' + e.message); render(); }
+  };
+  document.querySelectorAll('[data-gver]').forEach(r => r.onclick = () => {
+    const g = N.garantias.find(x => x.linha === +r.dataset.gver);
+    verNota(Object.assign({ tipo: 'Garantias' }, g));
   });
   const np = $('#nPac'); if (np) np.onclick = gerarPacote;
   const nsh = $('#nShare'); if (nsh) nsh.onclick = () => compartilhar(pacote.file);
@@ -681,8 +730,9 @@ async function salvarNota() {
   f.enviando = true; render();
   try {
     const body = f.linha
-      ? { app: 'editarNota', linha: f.linha, tipo: f.tipo, pessoa: f.pessoa, desc: f.desc, valor: numBR(f.valor), data: f.data, anoTela: anoNotas }
+      ? { app: 'editarNota', linha: f.linha, tipo: f.tipo, pessoa: f.pessoa, desc: f.desc, valor: numBR(f.valor), data: f.data, anoTela: anoNotas, garantia: f.tipo === 'Garantias' ? (f.garantia || somaGarantia(f.data, '90')) : '' }
       : { app: 'nota', arquivo: f.arquivo.b64, nome: f.arquivo.nome, tipo: f.tipo, pessoa: f.pessoa, desc: f.desc, valor: numBR(f.valor), data: f.data, anoTela: anoNotas,
+          garantia: f.tipo === 'Garantias' ? (f.garantia || somaGarantia(f.data, '90')) : '',
           ident: f.ident || '', forcar: !!f.jaExiste };
     let r = await post(body);
     if (r.jaExiste) {
