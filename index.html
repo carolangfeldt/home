@@ -801,7 +801,7 @@ function abrirContas() {
     if (ab) {
       h += `<div style="margin-top:8px">`;
       if (!c.ultimos.length) h += '<div class="empty" style="padding:8px 0">Nada lançado nesta conta.</div>';
-      c.ultimos.forEach(m => h += `<div style="display:flex;gap:10px;padding:7px 0;border-top:.5px solid var(--line);font-size:14px">
+      c.ultimos.forEach(m => h += `<div style="display:flex;gap:10px;padding:7px 0;border-top:.5px solid var(--line);font-size:14px;${m.antes ? 'opacity:.5' : ''}">
         <span class="muted" style="width:42px">${dd(m.d)}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${m.ext ? '' : '<span class="tag warn" style="font-size:11px;padding:1px 6px;margin-right:4px">planilha</span>'}${esc(m.t)}</span>
         <span style="color:${m.v > 0 ? 'var(--ok)' : 'var(--txt)'}">${m.v > 0 ? '+' : '−'}${brl(Math.abs(m.v))}</span></div>`);
       h += `</div>`;
