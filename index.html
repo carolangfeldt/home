@@ -127,7 +127,9 @@ body{padding-bottom:calc(env(safe-area-inset-bottom) + 96px)}
 .viewer .top{display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 18px) 12px 10px;gap:8px}
 .viewer .top button,.viewer .top a{background:none;border:0;color:var(--acc);font:600 16px -apple-system,system-ui,sans-serif;text-decoration:none;padding:8px}
 .viewer .top .tt{flex:1;text-align:center;color:var(--txt);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.viewer .corpo{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;align-items:flex-start;justify-content:center}
+.viewer .corpo{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;align-items:flex-start;justify-content:center}
+.viewer.contas .corpo{display:block;padding:0 16px calc(env(safe-area-inset-bottom) + 40px)}
+body.travado{overflow:hidden;position:fixed;left:0;right:0}
 .viewer img{max-width:100%;height:auto}
 .viewer iframe{border:0;width:100%;height:100%;background:#fff}
 .mes{font-size:13px;font-weight:600;color:var(--sec);text-transform:uppercase;letter-spacing:.3px;margin:18px 4px 6px}
@@ -772,15 +774,18 @@ const ICO_CONTA = { 'BB': '🟡', 'Inter': '🟠', 'Bradesco': '🔴', 'Alelo Re
 let contaAberta = null, contaEditando = null;
 function abrirContas() {
   let v = document.querySelector('.viewer.contas');
+  const corpoAnt = v && v.querySelector('.corpo'), rolagem = corpoAnt ? corpoAnt.scrollTop : 0;
   if (!v) {
     v = document.createElement('div'); v.className = 'viewer contas';
     document.body.appendChild(v);
+    // trava a página de trás enquanto a tela está aberta (no iPhone ela rolava junto)
+    contasScrollY = window.scrollY; document.body.style.top = -contasScrollY + 'px'; document.body.classList.add('travado');
     history.pushState({ contas: 1 }, '');
     window.addEventListener('popstate', fecharContas, { once: true });
   }
   const cs = (estado.financas && estado.financas.contas) || [];
   const dd = iso => ddmm(new Date(iso));
-  let h = `<div class="top"><button id="cFechar">Fechar</button><span class="tt">Saldo por conta</span><span style="width:60px"></span></div><div class="corpo" style="display:block;padding:0 16px 40px">`;
+  let h = `<div class="top"><button id="cFechar">Fechar</button><span class="tt">Saldo por conta</span><span style="width:60px"></span></div><div class="corpo">`;
   const total = cs.reduce((t, c) => t + c.estimado, 0);
   h += `<div class="muted" style="font-size:13px;margin:4px 4px 12px">Soma das contas hoje: <b style="color:var(--txt)">${brl(total)}</b></div>`;
   cs.forEach(c => {
@@ -810,6 +815,7 @@ function abrirContas() {
   });
   h += `</div>`;
   v.innerHTML = h;
+  v.querySelector('.corpo').scrollTop = rolagem;   // tocar numa conta não volta para o topo
   $('#cFechar').onclick = () => history.back();
   v.querySelectorAll('[data-cab]').forEach(b => b.onclick = () => { contaAberta = contaAberta === b.dataset.cab ? null : b.dataset.cab; abrirContas(); });
   v.querySelectorAll('[data-cedit]').forEach(b => b.onclick = () => { contaEditando = b.dataset.cedit; abrirContas(); setTimeout(() => { const i = $('#cVal'); if (i) i.focus(); }, 50); });
@@ -822,7 +828,11 @@ function abrirContas() {
   };
 }
 const CONTAS_EDIT = ['BB', 'Inter', 'Bradesco', 'Alelo Refeição', 'Alelo Alimentação'];
-function fecharContas() { const v = document.querySelector('.viewer.contas'); if (v) v.remove(); contaAberta = null; contaEditando = null; }
+let contasScrollY = 0;
+function fecharContas() {
+  const v = document.querySelector('.viewer.contas'); if (v) v.remove(); contaAberta = null; contaEditando = null;
+  document.body.classList.remove('travado'); document.body.style.top = ''; window.scrollTo(0, contasScrollY);
+}
 
 async function verNota(n) {
   if (!n) return;
