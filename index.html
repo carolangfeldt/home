@@ -16,7 +16,9 @@
 :root{--bg:#000;--card:#1c1c1e;--card2:#000;--txt:#f2f2f7;--sec:#98989f;--mut:#636366;--line:rgba(84,84,88,.5);--acc:#ff6b5a;--acc-bg:rgba(255,107,90,.16);--ok:#4cd6a0;--warn:#ffb340;--warn-bg:rgba(255,179,64,.16);--bad:#ff6b6b;--bad-bg:rgba(255,107,107,.18);--bar:#2c2c2e;--borda-hoje:#ff6b5a;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
-body{padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 28px)}
+body{padding:calc(env(safe-area-inset-top) + 24px) 16px calc(env(safe-area-inset-bottom) + 28px)}
+/* faixa do relógio/bateria: o conteúdo não passa por baixo dela ao rolar */
+body::before{content:'';position:fixed;top:0;left:0;right:0;height:calc(env(safe-area-inset-top) + 6px);background:var(--bg);z-index:8}
 header{display:flex;justify-content:space-between;align-items:flex-end;margin:4px 2px 14px}
 header small{color:var(--sec);font-size:14px;display:block}
 header .titulo{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.6px;color:var(--acc);margin:10px 0 2px}
@@ -122,7 +124,7 @@ body{padding-bottom:calc(env(safe-area-inset-bottom) + 96px)}
 .ico{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:17px;flex:none;background:#2c2c2e}
 .irtot{display:flex;justify-content:space-between;align-items:baseline}
 .viewer{position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column}
-.viewer .top{display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;gap:8px}
+.viewer .top{display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 18px) 12px 10px;gap:8px}
 .viewer .top button,.viewer .top a{background:none;border:0;color:var(--acc);font:600 16px -apple-system,system-ui,sans-serif;text-decoration:none;padding:8px}
 .viewer .top .tt{flex:1;text-align:center;color:var(--txt);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .viewer .corpo{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;align-items:flex-start;justify-content:center}
@@ -215,7 +217,7 @@ function render() {
     <div class="big">${brl0(f.gasto)} <span class="muted" style="font-size:16px;font-weight:400">de ${brl0(f.meta)}</span></div>
     <div class="bar ${pct > 1 ? 'bad' : pct > .85 ? 'warn' : ''}"><i style="width:${Math.min(100, pct * 100)}%"></i></div>
     <div class="muted" style="font-size:13px">${f.meta ? (pct <= 1 ? 'Restam ' + brl0(f.meta - f.gasto) + ' · ' + Math.round(pct * 100) + '% usado' : 'Passou ' + brl0(f.gasto - f.meta) + ' do orçamento') : ''}</div>
-    <div class="kpis"><div class="kpi" id="kConta" style="cursor:pointer"><span>Em conta ›</span><b>${brl0(f.emConta)}</b>${f.contas ? '<span style="font-size:12px">ver por conta</span>' : ''}</div>
+    <div class="kpis"><div class="kpi" id="kConta" style="cursor:pointer"><span>Em conta ›</span><b>${brl0(f.emConta)}</b></div>
     <div class="kpi"><span>No cartão este mês</span><b>${brl0(f.cartao)}</b>${f.parcelas ? `<span style="font-size:12px">${brl0(f.parcelas)} são parcelas</span>` : ''}</div></div></div>`;
 
   // agenda (carrossel: um cartão por dia)
@@ -780,7 +782,7 @@ function abrirContas() {
   const dd = iso => ddmm(new Date(iso));
   let h = `<div class="top"><button id="cFechar">Fechar</button><span class="tt">Saldo por conta</span><span style="width:60px"></span></div><div class="corpo" style="display:block;padding:0 16px 40px">`;
   const total = cs.reduce((t, c) => t + c.estimado, 0);
-  h += `<div class="muted" style="font-size:13px;margin:4px 4px 12px">Soma das contas hoje: <b style="color:var(--txt)">${brl(total)}</b>. Só no app: a planilha não muda.</div>`;
+  h += `<div class="muted" style="font-size:13px;margin:4px 4px 12px">Soma das contas hoje: <b style="color:var(--txt)">${brl(total)}</b></div>`;
   cs.forEach(c => {
     const ab = contaAberta === c.conta, ed = contaEditando === c.conta;
     h += `<div class="card" style="margin-bottom:12px"><div data-cab="${esc(c.conta)}" style="display:flex;align-items:center;gap:10px;cursor:pointer">
@@ -793,7 +795,7 @@ function abrirContas() {
       h += `<div class="aviso" style="margin:10px 0 0;${falta ? '' : 'background:var(--acc-bg)'}">${falta ? '🔎' : '➕'} Na conferência de ${dd(c.base.d)}, o banco tinha <b>${brl(Math.abs(c.conf.dif))} ${falta ? 'a menos' : 'a mais'}</b> do que a planilha previa (desde ${dd(c.conf.desde)}). ${falta ? 'Pode ter gasto sem lançar.' : 'Pode ter receita sem lançar, ou gasto lançado na conta errada.'}</div>`;
     } else if (c.conf) h += `<div class="muted" style="font-size:12px;margin-top:8px">✅ Bateu com a planilha na conferência de ${dd(c.base.d)}.</div>`;
     if (CONTAS_EDIT.indexOf(c.conta) !== -1) {
-      if (ed) h += `<div class="duo" style="margin-top:10px"><input type="text" inputmode="decimal" id="cVal" placeholder="Saldo no banco agora"><button class="btn" id="cSalvar" style="margin:0">Salvar</button></div>
+      if (ed) h += `<div style="margin-top:10px"><input type="text" inputmode="decimal" id="cVal" placeholder="Saldo no banco agora" style="display:block;width:100%;box-sizing:border-box;margin:0 0 12px;padding:13px 14px;border:0;border-radius:12px;background:#2c2c2e;color:var(--txt);font:16px -apple-system,system-ui,sans-serif"><button class="btn" id="cSalvar" style="margin:0">Salvar</button></div>
         ${c.conta === 'BB' ? '<div class="muted" style="font-size:12px;margin-top:6px">Some o Rende Fácil, se tiver.</div>' : ''}`;
       else h += `<button class="link" data-cedit="${esc(c.conta)}" style="padding:10px 0 0">Conferir com o saldo do banco</button>`;
     }
@@ -807,7 +809,7 @@ function abrirContas() {
     }
     h += `</div>`;
   });
-  h += `<p class="foot" style="text-align:left">Como cada lançamento vai para uma conta: comentário com "refeição"/"alimentação" ou "inter"; o banco que o bot viu (Apple Pay, print, extrato); o resto vai para o BB, incluindo a fatura do Cartão BB no dia do vencimento. Toque numa conta para ver os lançamentos.</p></div>`;
+  h += `</div>`;
   v.innerHTML = h;
   $('#cFechar').onclick = () => history.back();
   v.querySelectorAll('[data-cab]').forEach(b => b.onclick = () => { contaAberta = contaAberta === b.dataset.cab ? null : b.dataset.cab; abrirContas(); });
