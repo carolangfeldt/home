@@ -66,6 +66,10 @@ h2{font-size:20px;font-weight:600;margin:22px 4px 8px}
 .dot{width:8px;height:8px;border-radius:50%;flex:none}
 .empty{padding:14px 16px;color:var(--sec)}
 button.link{background:none;border:0;color:var(--acc);font:inherit;padding:10px 16px;width:100%;text-align:left}
+.hdir{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.hdir .girando{margin-bottom:0}
+.olho{background:none;border:0;padding:6px;margin:-6px -6px -6px 0;color:var(--sec);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.olho svg{width:24px;height:24px;display:block}
 .girando{width:22px;height:22px;border:2.5px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:spin .8s linear infinite;margin-bottom:8px}
 #ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 6px);width:30px;height:30px;margin-left:-15px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;color:var(--acc);font-size:17px;opacity:0;transform:translateY(-40px);z-index:9;pointer-events:none}
 .refresh{background:var(--card);border:0;border-radius:50%;width:38px;height:38px;color:var(--acc);font-size:20px}
@@ -143,8 +147,21 @@ body.travado{overflow:hidden;position:fixed;left:0;right:0}
 const $ = s => document.querySelector(s);
 const LS = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
              set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
-const brl = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const brl0 = v => 'R$ ' + Math.round(Number(v) || 0).toLocaleString('pt-BR');
+// olhinho: esconde os valores na tela (fica lembrado no aparelho)
+let oculto = !!LS.get('oculto');
+const MASC = 'R$ ••••';
+const brlR = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const brl = v => oculto ? MASC : brlR(v);
+const brl0 = v => oculto ? MASC : 'R$ ' + Math.round(Number(v) || 0).toLocaleString('pt-BR');
+const OLHO_ABERTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const OLHO_FECHADO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-2.6 3.6M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m3 3 18 18"/></svg>';
+const olho = () => `<button class="olho" aria-label="${oculto ? 'Mostrar valores' : 'Esconder valores'}">${oculto ? OLHO_FECHADO : OLHO_ABERTO}</button>`;
+document.addEventListener('click', e => {
+  if (!e.target.closest('.olho')) return;
+  oculto = !oculto; LS.set('oculto', oculto);
+  render();
+  if (document.querySelector('.viewer.contas')) abrirContas();
+});
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const ddmm = d => String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
@@ -212,7 +229,7 @@ function render() {
   const hoje = velho ? agora : new Date(d.hoje);
   const dataLonga = DIAS[hoje.getDay()].replace(/^./, c => c.toUpperCase()) + ', ' + hoje.getDate() + ' de ' + MESES_N[hoje.getMonth()];
   let h = `<header><div><small class="titulo">${esc(TITULO)}</small><h1>${esc(dataLonga)}</h1></div>
-    ${carregando ? '<span class="girando" aria-label="Atualizando"></span>' : ''}</header>`;
+    <div class="hdir">${carregando ? '<span class="girando" aria-label="Atualizando"></span>' : ''}${olho()}</div></header>`;
 
   // finanças
   h += `<div class="card"><div class="muted" style="font-size:14px">Gastos de ${esc(f.mes || '')}</div>
@@ -331,7 +348,7 @@ function renderListas() {
   const L = (estado && estado.listas) || { compras: [], desejos: [] };
   const itens = L[lista] || [];
   let h = `<header><div><small class="titulo">${esc(TITULO)}</small><h1>Listas</h1></div>
-    ${carregando ? '<span class="girando" aria-label="Atualizando"></span>' : ''}</header>
+    <div class="hdir">${carregando ? '<span class="girando" aria-label="Atualizando"></span>' : ''}${olho()}</div></header>
     <div class="seg"><button data-l="compras" class="${lista === 'compras' ? 'on' : ''}">Compras${L.compras.length ? ' (' + L.compras.length + ')' : ''}</button>
     <button data-l="desejos" class="${lista === 'desejos' ? 'on' : ''}">Desejos${L.desejos.length ? ' (' + L.desejos.length + ')' : ''}</button></div>`;
   if (lista === 'compras') {
@@ -406,7 +423,7 @@ async function salvarEdicao(linha) {
   const body = { app: 'editItem', linha, item };
   if (lista === 'desejos') { body.preco = Number(($('#ePreco').value || '').replace(/[^\d,.]/g, '').replace(/\.(?=\d{3})/g, '').replace(',', '.')) || 0; body.link = $('#eLink').value.trim(); }
   const r0 = estado.listas[lista].find(r => r.linha === linha);
-  if (r0) { r0.item = item; if (lista === 'desejos') r0.detalhe = [body.preco ? brl(body.preco) : '', body.link].filter(Boolean).join(' · '); }
+  if (r0) { r0.item = item; if (lista === 'desejos') r0.detalhe = [body.preco ? brlR(body.preco) : '', body.link].filter(Boolean).join(' · '); }
   editando = null; render();
   try { const r = await post(body); estado.listas = r.listas; LS.set('home', estado); if (aba === 'listas') render(); }
   catch (e) { alert('Não deu para salvar: ' + e.message); carregar(); }
@@ -433,7 +450,7 @@ async function adicionar() {
     const preco = Number(($('#dPreco').value || '').replace(/[^\d,.]/g, '').replace(/\.(?=\d{3})/g, '').replace(',', '.')) || 0;
     const link = $('#dLink').value.trim();
     body = { app: 'addItem', lista: 'desejos', item, preco, link };
-    estado.listas.desejos.push({ linha: -1, item, detalhe: [preco ? brl(preco) : '', link].filter(Boolean).join(' · '), quem: cfg().quem });
+    estado.listas.desejos.push({ linha: -1, item, detalhe: [preco ? brlR(preco) : '', link].filter(Boolean).join(' · '), quem: cfg().quem });
   }
   render();
   try { const r = await post(body); estado.listas = r.listas; LS.set('home', estado); render(); }
@@ -506,7 +523,7 @@ let verVencidas = false;
 function renderNotas() {
   const N = notas;
   let h = `<header><div><small class="titulo">${esc(TITULO)}</small><h1>Notas</h1></div>
-    ${carregandoNotas ? '<span class="girando" aria-label="Atualizando"></span>' : ''}</header>`;
+    <div class="hdir">${carregandoNotas ? '<span class="girando" aria-label="Atualizando"></span>' : ''}${olho()}</div></header>`;
   if (!N) { $('#app').innerHTML = h + '<div class="card muted">Carregando…</div>' + tabbar(); ligarTabbar(); return; }
   if ((N.anos || []).length > 1) h += `<div class="seg">${N.anos.slice(0, 4).map(a => `<button data-ano="${a}" class="${a === anoNotas ? 'on' : ''}">${a}</button>`).join('')}</div>`;
 
@@ -741,7 +758,7 @@ async function salvarNota() {
           ident: f.ident || '', forcar: !!f.jaExiste };
     let r = await post(body);
     if (r.jaExiste) {
-      if (!confirm('Essa nota já está salva (' + ddmm(new Date(r.jaExiste.data)) + ' · ' + r.jaExiste.desc + ' · ' + brl(r.jaExiste.valor) + '). Salvar mesmo assim?')) { f.enviando = false; f.jaExiste = r.jaExiste; f.leitura = 'dup'; return render(); }
+      if (!confirm('Essa nota já está salva (' + ddmm(new Date(r.jaExiste.data)) + ' · ' + r.jaExiste.desc + ' · ' + brlR(r.jaExiste.valor) + '). Salvar mesmo assim?')) { f.enviando = false; f.jaExiste = r.jaExiste; f.leitura = 'dup'; return render(); }
       r = await post(Object.assign(body, { forcar: true }));
     }
     notas = r.notas; if (anoNotas === new Date().getFullYear()) LS.set('notas', notas);
@@ -785,7 +802,7 @@ function abrirContas() {
   }
   const cs = (estado.financas && estado.financas.contas) || [];
   const dd = iso => ddmm(new Date(iso));
-  let h = `<div class="top"><button id="cFechar">Fechar</button><span class="tt">Saldo por conta</span><span style="width:60px"></span></div><div class="corpo">`;
+  let h = `<div class="top"><button id="cFechar">Fechar</button><span class="tt">Saldo por conta</span><span style="width:60px;display:flex;justify-content:flex-end">${olho()}</span></div><div class="corpo">`;
   const total = cs.reduce((t, c) => t + c.estimado, 0);
   h += `<div class="muted" style="font-size:13px;margin:4px 4px 12px">Soma das contas hoje: <b style="color:var(--txt)">${brl(total)}</b></div>`;
   cs.forEach(c => {
@@ -868,7 +885,7 @@ async function gerarPacote() {
 let metas = LS.get('metas'), carregandoMetas = false, editSaldos = null;
 const ICO_META = n => { n = String(n).toLowerCase(); return /im[óo]vel|apart|casa/.test(n) ? '🏡' : /aposent/.test(n) ? '🌅' : /filho|otto/.test(n) ? '👶' : /viagem/.test(n) ? '✈️' : /reserva/.test(n) ? '🛟' : /moto/.test(n) ? '🏍️' : /carro/.test(n) ? '🚗' : '🎯'; };
 const mesAno = s => { const d = new Date(s); return ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][d.getMonth()] + '/' + d.getFullYear(); };
-const brlK = v => Math.abs(v) >= 1e6 ? 'R$ ' + (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi' : brl0(v);
+const brlK = v => oculto ? MASC : Math.abs(v) >= 1e6 ? 'R$ ' + (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi' : brl0(v);
 
 async function carregarMetas() {
   if (carregandoMetas) return;
@@ -887,7 +904,7 @@ function barraMeta(pct, cor, marca) {
 function renderMetas() {
   const M = metas;
   let h = `<header><div><small class="titulo">${esc(TITULO)}</small><h1>Metas</h1></div>
-    ${carregandoMetas ? '<span class="girando" aria-label="Atualizando"></span>' : ''}</header>`;
+    <div class="hdir">${carregandoMetas ? '<span class="girando" aria-label="Atualizando"></span>' : ''}${olho()}</div></header>`;
   if (!M) { $('#app').innerHTML = h + '<div class="card muted">Carregando…</div>' + tabbar(); ligarTabbar(); return; }
   if (editSaldos) { $('#app').innerHTML = h + formSaldosHtml(M) + tabbar(); ligarTabbar(); ligarSaldos(M); return; }
 
@@ -964,7 +981,7 @@ function formSaldosHtml(M) {
   M.carteira.forEach(c => {
     const v = e.valores[c.linha] !== undefined ? e.valores[c.linha] : '';
     h += `<label class="lb">${esc(c.nome)} <span style="opacity:.7">· ${esc(c.metas)}${c.estimado ? ' · estimado' : ''}</span></label>
-      <input inputmode="decimal" data-sl="${c.linha}" placeholder="${c.moeda === 'USD' ? 'US$ ' : 'R$ '}${Number(c.saldo).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}" value="${esc(v)}" autocomplete="off">`;
+      <input inputmode="decimal" data-sl="${c.linha}" placeholder="${c.moeda === 'USD' ? 'US$ ' : 'R$ '}${oculto ? '••••' : Number(c.saldo).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}" value="${esc(v)}" autocomplete="off">`;
   });
   h += `<label class="lb">Dólar hoje (R$)</label><input inputmode="decimal" id="mDolar" value="${esc(e.dolar)}" autocomplete="off">
     <div class="bts"><button class="btn sec" id="mCancel">Cancelar</button><button class="btn" id="mSalvar" ${e.enviando ? 'disabled' : ''}>${e.enviando ? 'Salvando…' : 'Salvar'}</button></div></div>`;
