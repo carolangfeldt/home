@@ -71,6 +71,10 @@ button.link{background:none;border:0;color:var(--acc);font:inherit;padding:10px 
 .olho{background:none;border:0;padding:6px;margin:-6px -6px -6px 0;color:var(--sec);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .olho svg{width:24px;height:24px;display:block}
 .girando{width:22px;height:22px;border:2.5px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:spin .8s linear infinite;margin-bottom:8px}
+#carregandoOv{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
+#carregandoOv.on{opacity:1;pointer-events:auto}
+#carregandoOv .cx{background:var(--card);border-radius:16px;padding:18px 22px;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--sec);font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+#carregandoOv .girando{width:30px;height:30px;margin:0}
 #ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 6px);width:30px;height:30px;margin-left:-15px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;color:var(--acc);font-size:17px;opacity:0;transform:translateY(-40px);z-index:9;pointer-events:none}
 .refresh{background:var(--card);border:0;border-radius:50%;width:38px;height:38px;color:var(--acc);font-size:20px}
 .refresh.spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
@@ -216,7 +220,18 @@ let estado = LS.get('home');
 let ultimaCarga = 0, diaDaCarga = new Date().toDateString();
 let carregando = false, verTodas = false, verContas = false, aba = 'inicio', lista = 'compras', toastT = null, editando = null;
 
-function render() {
+function render() { renderTela(); sincCarregando(); }
+// tela escurecida com "Atualizando…" enquanto busca os dados da planilha
+let ovT = null;
+function sincCarregando() {
+  let ov = document.getElementById('carregandoOv');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'carregandoOv'; ov.innerHTML = '<div class="cx"><span class="girando"></span><span>Atualizando…</span></div>'; document.body.appendChild(ov); }
+  const on = aba === 'notas' ? carregandoNotas : aba === 'metas' ? (carregandoMetas && !editSaldos) : carregando;
+  ov.classList.toggle('on', !!on);
+  clearTimeout(ovT);
+  if (on) ovT = setTimeout(() => ov.classList.remove('on'), 30000);   // nunca prende a tela se a conexão travar
+}
+function renderTela() {
   if (aba === 'listas') return renderListas();
   if (aba === 'notas') return renderNotas();
   if (aba === 'metas') return renderMetas();
@@ -229,7 +244,7 @@ function render() {
   const hoje = velho ? agora : new Date(d.hoje);
   const dataLonga = DIAS[hoje.getDay()].replace(/^./, c => c.toUpperCase()) + ', ' + hoje.getDate() + ' de ' + MESES_N[hoje.getMonth()];
   let h = `<header><div><small class="titulo">${esc(TITULO)}</small><h1>${esc(dataLonga)}</h1></div>
-    <div class="hdir">${carregando ? '<span class="girando" aria-label="Atualizando"></span>' : ''}${olho()}</div></header>`;
+    <div class="hdir">${olho()}</div></header>`;
 
   // finanças
   h += `<div class="card"><div class="muted" style="font-size:14px">Gastos de ${esc(f.mes || '')}</div>
@@ -348,7 +363,7 @@ function renderListas() {
   const L = (estado && estado.listas) || { compras: [], desejos: [] };
   const itens = L[lista] || [];
   let h = `<header><div><small class="titulo">${esc(TITULO)}</small><h1>Listas</h1></div>
-    <div class="hdir">${carregando ? '<span class="girando" aria-label="Atualizando"></span>' : ''}${olho()}</div></header>
+    <div class="hdir">${olho()}</div></header>
     <div class="seg"><button data-l="compras" class="${lista === 'compras' ? 'on' : ''}">Compras${L.compras.length ? ' (' + L.compras.length + ')' : ''}</button>
     <button data-l="desejos" class="${lista === 'desejos' ? 'on' : ''}">Desejos${L.desejos.length ? ' (' + L.desejos.length + ')' : ''}</button></div>`;
   if (lista === 'compras') {
@@ -523,7 +538,7 @@ let verVencidas = false;
 function renderNotas() {
   const N = notas;
   let h = `<header><div><small class="titulo">${esc(TITULO)}</small><h1>Notas</h1></div>
-    <div class="hdir">${carregandoNotas ? '<span class="girando" aria-label="Atualizando"></span>' : ''}${olho()}</div></header>`;
+    <div class="hdir">${olho()}</div></header>`;
   if (!N) { $('#app').innerHTML = h + '<div class="card muted">Carregando…</div>' + tabbar(); ligarTabbar(); return; }
   if ((N.anos || []).length > 1) h += `<div class="seg">${N.anos.slice(0, 4).map(a => `<button data-ano="${a}" class="${a === anoNotas ? 'on' : ''}">${a}</button>`).join('')}</div>`;
 
@@ -904,7 +919,7 @@ function barraMeta(pct, cor, marca) {
 function renderMetas() {
   const M = metas;
   let h = `<header><div><small class="titulo">${esc(TITULO)}</small><h1>Metas</h1></div>
-    <div class="hdir">${carregandoMetas ? '<span class="girando" aria-label="Atualizando"></span>' : ''}${olho()}</div></header>`;
+    <div class="hdir">${olho()}</div></header>`;
   if (!M) { $('#app').innerHTML = h + '<div class="card muted">Carregando…</div>' + tabbar(); ligarTabbar(); return; }
   if (editSaldos) { $('#app').innerHTML = h + formSaldosHtml(M) + tabbar(); ligarTabbar(); ligarSaldos(M); return; }
 
@@ -1006,10 +1021,10 @@ async function carregar() {
   if (carregando) return;
   carregando = true; ultimaCarga = Date.now();
   const desenhar = () => { if (aba !== 'notas') render(); };   // não redesenha por cima do formulário de notas
-  desenhar();
+  desenhar(); sincCarregando();
   try { estado = await api({ api: 'home' }); LS.set('home', estado); }
-  catch (e) { if (estado) { estado.avisos = ['Sem conexão com a planilha agora (' + e.message + '). Mostrando os últimos dados.']; } else { $('#app').innerHTML = `<div class="setup"><h1>Ops</h1><p>${esc(e.message)}</p><button class="btn" onclick="location.reload()">Tentar de novo</button><button class="btn sec" onclick="localStorage.clear();location.reload()">Colar o link de novo</button></div>`; carregando = false; return; } }
-  carregando = false; desenhar();
+  catch (e) { if (estado) { estado.avisos = ['Sem conexão com a planilha agora (' + e.message + '). Mostrando os últimos dados.']; } else { $('#app').innerHTML = `<div class="setup"><h1>Ops</h1><p>${esc(e.message)}</p><button class="btn" onclick="location.reload()">Tentar de novo</button><button class="btn sec" onclick="localStorage.clear();location.reload()">Colar o link de novo</button></div>`; carregando = false; sincCarregando(); return; } }
+  carregando = false; desenhar(); sincCarregando();
 }
 
 function iniciar() {
