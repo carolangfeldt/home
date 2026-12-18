@@ -138,6 +138,29 @@ body{padding-bottom:calc(env(safe-area-inset-bottom) + 96px)}
 .calgrid button small{color:var(--sec);font-weight:400;font-size:11px}
 .calleg{display:flex;gap:14px;justify-content:center;margin-top:12px;color:var(--sec);font-size:12px}
 .calleg i{display:inline-block;width:6px;height:6px;border-radius:3px;margin-right:5px;vertical-align:middle}
+.fatopo .cmp{font-size:13px;color:var(--ok);margin-top:6px}
+.fatopo .cmp.alto{color:var(--warn)}
+.fatdatas{display:flex;flex-wrap:wrap;gap:4px 18px;padding:10px 16px;margin-top:10px}
+.fatdatas>div{display:flex;flex-direction:column}
+.fatdatas span{color:var(--sec);font-size:12px}
+.fatdatas b{font-size:15px;font-weight:600}
+.fatdatas p{flex-basis:100%;margin:6px 0 0;font-size:13px;color:var(--sec)}
+.fatdatas p.quase{color:var(--warn)}
+.split{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:4px 0 10px}
+.split i:first-child{background:var(--acc)}.split i:last-child{background:#a78bfa}
+.leg{display:flex;justify-content:space-between;font-size:14px;flex-wrap:wrap;gap:4px}
+.leg span{color:var(--sec)}
+.leg .dot{display:inline-block;width:8px;height:8px;border-radius:4px;margin-right:6px}
+.prox.cat .m{width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prox.cat .v{width:76px}
+.fatconfbtn{display:block;width:100%;margin-top:18px;background:none;border:1px solid var(--line);color:var(--acc);border-radius:12px;padding:12px;font:600 15px -apple-system,system-ui,sans-serif}
+.fatconf{margin-top:8px}
+.fatconf .conf{display:flex;gap:8px;margin-top:8px}
+.fatconf input{flex:1;min-width:0;background:#2c2c2e;border:0;border-radius:10px;padding:11px 12px;color:var(--txt);font-size:16px}
+.fatconf button{background:var(--acc);border:0;color:#fff;border-radius:10px;padding:0 16px;font-weight:600;font-size:15px}
+.fatres{margin-top:8px;background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.4}
+.fatres small{color:var(--sec)}
+.fatres.ok{background:rgba(76,214,160,.14);color:var(--ok)}
 .fatopo{text-align:center;padding:18px 16px}
 .fatopo .st{color:var(--sec);font-size:14px}
 .fatopo .tot{font-size:34px;font-weight:700;color:var(--acc);margin-top:4px;letter-spacing:-.5px}
@@ -399,7 +422,7 @@ function ligarTabbar() {
 }
 
 // ---------- cartão (visão das faturas, sem lista de lançamentos) ----------
-let fatSel = null;
+let fatSel = null, confFatAberto = false;
 function renderCartao() {
   const c = estado && estado.cartao;
   let h = `<header><div><small class="titulo">Cartão BB</small><h1>Faturas</h1></div><div class="hdir">${olho()}</div></header>`;
@@ -415,12 +438,37 @@ function renderCartao() {
   const nomeMes = x => { const [m, a] = x.mes.split('/'); const i = ['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'].indexOf(m.slice(0, 3)); return (MESES_N[i] || m).replace(/^./, c => c.toUpperCase()) + ' de ' + (a ? '20' + a : new Date().getFullYear()); };
   h += `<div class="fatsel"><div><small>Fatura de</small><b>${esc(nomeMes(f))}</b>${fatSel !== c.aberta ? `<button class="link" id="fatVolta">Voltar para a atual</button>` : ''}</div>
     <button class="cal" id="fatCal" aria-label="Escolher fatura">${ICON.cal}</button></div>`;
+  // total + comparação com a média
+  let cmp = '';
+  if (f.media && f.total > 0) {
+    const pct = Math.round((f.total / f.media - 1) * 100);
+    const txt = pct === 0 ? 'na média' : Math.abs(pct) + '% ' + (pct < 0 ? 'abaixo' : 'acima') + ' da média';
+    cmp = `<div class="cmp ${pct > 5 ? 'alto' : ''}">${pct < 0 ? '↓' : pct > 0 ? '↑' : '='} ${f.status === 'aberta' ? 'Até agora, ' : ''}${txt} dos últimos 6 meses (${brl0(f.media)})</div>`;
+  }
   h += `<div class="card fatopo"><div class="st">${st}</div><div class="tot">${brl(f.total)}</div>
-    ${f.pago ? `<div class="pg">✓ Paga em ${d(f.pago.data).slice(0, 5)} · ${brl(f.pago.valor)}</div>` : ''}</div>`;
-  h += `<div class="card" style="margin-top:10px">
-    <div class="fatlin"><span>Vencimento</span><b style="font-weight:500">${d(f.venc)}</b></div>
-    ${f.status === 'aberta' || f.status === 'futura' ? `<div class="fatlin"><span>Melhor dia de compra</span><b style="font-weight:500">${d(f.fech)}${f.estimado ? ' <small class="muted">(estimado)</small>' : ''}</b></div>` : ''}
+    ${f.pago ? `<div class="pg">✓ Paga em ${d(f.pago.data).slice(0, 5)} · ${brl(f.pago.valor)}</div>` : ''}${cmp}</div>`;
+  // datas (compacto) + aviso do fechamento
+  const hojeD = new Date(); hojeD.setHours(0, 0, 0, 0);
+  const fechD = new Date(f.fech); fechD.setHours(0, 0, 0, 0);
+  const faltam = Math.round((fechD - hojeD) / 864e5);
+  const prox = fs[fatSel + 1];
+  h += `<div class="card fatdatas"><div><span>Vencimento</span><b>${d(f.venc).slice(0, 5)}</b></div>
+    ${f.status === 'aberta' || f.status === 'futura' ? `<div><span>Melhor dia de compra${f.estimado ? ' *' : ''}</span><b>${d(f.fech).slice(0, 5)}</b></div>` : ''}
+    ${f.status === 'aberta' && faltam >= 0 ? `<p class="${faltam <= 5 ? 'quase' : ''}">${faltam === 0 ? '⏳ Fecha hoje' : '⏳ Fecha em ' + faltam + ' dia' + (faltam > 1 ? 's' : '')}${faltam <= 5 && prox ? ` · compras a partir de ${d(f.fech).slice(0, 5)} vão para ${esc(prox.mes)}` : ''}</p>` : ''}
   </div>`;
+  // para onde foi
+  if (f.cats && f.cats.length) {
+    const mx = f.cats[0].v || 1;
+    h += `<h2>Para onde foi</h2><div class="card">${f.cats.map(x => `<div class="prox cat"><span class="m">${esc(x.nome)}</span><span class="b"><i style="width:${Math.max(2, x.v / mx * 100)}%"></i></span><span class="v">${brl0(x.v)}</span></div>`).join('')}</div>`;
+  }
+  // Carol x Brenda
+  const q = f.quem || {}, qt = (q.Carol || 0) + (q.Brenda || 0);
+  if (qt > 0) {
+    const pc = Math.round((q.Carol || 0) / qt * 100);
+    h += `<h2>Carol × Brenda</h2><div class="card"><div class="split"><i style="width:${pc}%"></i><i style="width:${100 - pc}%"></i></div>
+      <div class="leg"><div><i class="dot" style="background:var(--acc)"></i>Carol <b>${brl0(q.Carol)}</b> <span>· ${pc}%</span></div><div><i class="dot" style="background:#a78bfa"></i>Brenda <b>${brl0(q.Brenda)}</b> <span>· ${100 - pc}%</span></div></div>
+      <div class="muted" style="font-size:12px;margin-top:8px">Compras à vista · as parcelas não entram na divisão</div></div>`;
+  }
   h += `<h2>Resumo da fatura</h2><div class="card">
     <div class="fatlin t"><span>${f.status === 'futura' ? 'Fatura prevista' : 'Fatura atual'}</span>${brl(f.total)}</div>
     <div class="fatlin"><span>Compras à vista</span>${brl(f.avista)}</div>
@@ -434,10 +482,27 @@ function renderCartao() {
     const mx = Math.max(...depois.map(x => x.total), 1);
     h += `<h2>Próximos meses</h2><div class="card">${depois.map(x => `<div class="prox"><span class="m">${esc(x.mes)}</span><span class="b"><i style="width:${Math.max(2, x.total / mx * 100)}%"></i></span><span class="v">${brl(x.total)}</span></div>`).join('')}</div>`;
   }
+  // conferir com o BB (fechado: só o botão)
+  let res = '';
+  if (f.conf) {
+    const dif = Math.round((f.conf.v - f.total) * 100) / 100;
+    const qd = new Date(f.conf.d);
+    res = Math.abs(dif) < 1 ? `<div class="fatres ok">✓ Bate com o BB (${brl(f.conf.v)}, conferido em ${String(qd.getDate()).padStart(2, '0')}/${String(qd.getMonth() + 1).padStart(2, '0')})</div>`
+      : `<div class="fatres">${dif > 0 ? `O BB tem <b>${brl(dif)} a mais</b> do que o app: pode ter compra ainda não lançada.` : `O app tem <b>${brl(-dif)} a mais</b> do que o BB: pode ter lançamento em dobro ou parcela prevista que não veio.`}<br><small>BB: ${brl(f.conf.v)} · conferido em ${String(qd.getDate()).padStart(2, '0')}/${String(qd.getMonth() + 1).padStart(2, '0')}</small></div>`;
+  }
+  h += `<button class="fatconfbtn" id="fatConfBtn">${confFatAberto ? '▴' : '▾'} Conferir com o BB</button>
+    ${confFatAberto ? `<div class="card fatconf"><div class="muted" style="font-size:13px">Digite o total desta fatura no app do BB</div>
+      <div class="conf"><input id="fatConfV" inputmode="decimal" placeholder="R$ 0,00" value="${f.conf ? String(f.conf.v).replace('.', ',') : ''}"><button id="fatConfOk">Conferir</button></div></div>` : ''}${res}`;
   h += `<p class="muted" style="font-size:12px;margin:14px 6px 0">Valores a partir do que foi lançado na planilha. Parcelas "previstas" são estimadas pelas faturas anteriores; compras ainda não lançadas não aparecem.</p>`;
   $('#app').innerHTML = h + tabbar();
   ligarTabbar();
   $('#fatCal').onclick = () => abrirCalFatura(fs, c.aberta);
+  $('#fatConfBtn').onclick = () => { confFatAberto = !confFatAberto; render(); if (confFatAberto) setTimeout(() => { const i = $('#fatConfV'); if (i) { i.focus(); i.scrollIntoView({ block: 'center' }); } }, 50); };
+  if ($('#fatConfOk')) $('#fatConfOk').onclick = async () => {
+    const b = $('#fatConfOk'); b.disabled = true; b.textContent = '…';
+    try { const r = await post({ app: 'conferirFatura', ym: f.ym, valor: $('#fatConfV').value }); estado.cartao = r.cartao; LS.set('home', estado); confFatAberto = false; render(); }
+    catch (e) { alert('Não consegui conferir: ' + e.message); b.disabled = false; b.textContent = 'Conferir'; }
+  };
   if ($('#fatVolta')) $('#fatVolta').onclick = () => { fatSel = c.aberta; render(); };
 }
 function abrirCalFatura(fs, aberta) {
