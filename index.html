@@ -120,6 +120,24 @@ body{padding-bottom:calc(env(safe-area-inset-bottom) + 96px)}
 .fatabas::-webkit-scrollbar{display:none}
 .fatabas button{flex:1 0 auto;min-width:72px;background:none;border:0;border-bottom:3px solid transparent;color:var(--sec);font:600 15px -apple-system,system-ui,sans-serif;padding:10px 8px 9px}
 .fatabas button.on{color:var(--acc);border-bottom-color:var(--acc)}
+.fatsel{display:flex;align-items:center;justify-content:space-between;margin:2px 4px 12px}
+.fatsel small{display:block;color:var(--sec);font-size:13px}
+.fatsel b{font-size:22px;font-weight:600}
+.fatsel .link{display:block;background:none;border:0;color:var(--acc);font:500 13px -apple-system,system-ui,sans-serif;padding:4px 0 0}
+.fatsel .cal{background:var(--card);border:0;color:var(--acc);width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center}
+.fatsel .cal svg{width:24px;height:24px}
+.calov{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+.calbox{background:var(--card);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 18px)}
+.calhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:17px}
+.calhead b{flex:1;white-space:nowrap}
+.calhead .link{margin-left:auto;flex:0 0 auto;width:auto;background:none;border:0;color:var(--acc);font:500 15px -apple-system,system-ui,sans-serif}
+.calgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.calgrid button{background:#2c2c2e;border:2px solid transparent;border-radius:12px;color:var(--txt);padding:10px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;font:600 14px -apple-system,system-ui,sans-serif}
+.calgrid button.on{border-color:var(--acc)}
+.calgrid button i{width:6px;height:6px;border-radius:3px}
+.calgrid button small{color:var(--sec);font-weight:400;font-size:11px}
+.calleg{display:flex;gap:14px;justify-content:center;margin-top:12px;color:var(--sec);font-size:12px}
+.calleg i{display:inline-block;width:6px;height:6px;border-radius:3px;margin-right:5px;vertical-align:middle}
 .fatopo{text-align:center;padding:18px 16px}
 .fatopo .st{color:var(--sec);font-size:14px}
 .fatopo .tot{font-size:34px;font-weight:700;color:var(--acc);margin-top:4px;letter-spacing:-.5px}
@@ -364,6 +382,7 @@ const ICON = {
   inicio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
   listas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/></svg>',
   metas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2"/></svg>',
   cartao: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19M6 15h4"/></svg>',
   notas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h8.5L19 7v14.5H6z"/><path d="M14 2.5V7h5M9 12h6M9 16h6"/></svg>'
 };
@@ -393,7 +412,9 @@ function renderCartao() {
   const f = fs[fatSel];
   const d = x => { const t = new Date(x); return String(t.getDate()).padStart(2, '0') + '/' + String(t.getMonth() + 1).padStart(2, '0') + '/' + t.getFullYear(); };
   const st = { aberta: 'Fatura aberta', paga: 'Fatura paga', fechada: 'Fatura fechada', futura: 'Próxima fatura' }[f.status];
-  h += `<div class="fatabas">${fs.map((x, i) => `<button data-fat="${i}" class="${i === fatSel ? 'on' : ''}">${esc(x.mes)}</button>`).join('')}</div>`;
+  const nomeMes = x => { const [m, a] = x.mes.split('/'); const i = ['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'].indexOf(m.slice(0, 3)); return (MESES_N[i] || m).replace(/^./, c => c.toUpperCase()) + ' de ' + (a ? '20' + a : new Date().getFullYear()); };
+  h += `<div class="fatsel"><div><small>Fatura de</small><b>${esc(nomeMes(f))}</b>${fatSel !== c.aberta ? `<button class="link" id="fatVolta">Voltar para a atual</button>` : ''}</div>
+    <button class="cal" id="fatCal" aria-label="Escolher fatura">${ICON.cal}</button></div>`;
   h += `<div class="card fatopo"><div class="st">${st}</div><div class="tot">${brl(f.total)}</div>
     ${f.pago ? `<div class="pg">✓ Paga em ${d(f.pago.data).slice(0, 5)} · ${brl(f.pago.valor)}</div>` : ''}</div>`;
   h += `<div class="card" style="margin-top:10px">
@@ -405,10 +426,10 @@ function renderCartao() {
     <div class="fatlin"><span>Compras à vista</span>${brl(f.avista)}</div>
     <div class="fatlin"><span>Compras parceladas</span>${brl(f.parcelado)}</div>
     ${f.projetado ? `<div class="fatlin sub"><span></span>${f.projetado === f.parcelado ? 'todas previstas' : 'inclui ' + brl(f.projetado) + ' previstas'} · ${f.nProj} parcela${f.nProj > 1 ? 's' : ''}</div>` : ''}
-    <div class="fatsep"></div>
-    <div class="fatlin t"><span>Próximas faturas</span>${brl(f.proximas)}</div>
+    ${f.status === 'aberta' || f.status === 'futura' ? `<div class="fatsep"></div>
+    <div class="fatlin t"><span>Próximas faturas</span>${brl(f.proximas)}</div>` : ''}
   </div>`;
-  const depois = fs.slice(fatSel + 1);
+  const depois = f.status === 'aberta' || f.status === 'futura' ? fs.slice(fatSel + 1, fatSel + 5) : [];
   if (depois.length) {
     const mx = Math.max(...depois.map(x => x.total), 1);
     h += `<h2>Próximos meses</h2><div class="card">${depois.map(x => `<div class="prox"><span class="m">${esc(x.mes)}</span><span class="b"><i style="width:${Math.max(2, x.total / mx * 100)}%"></i></span><span class="v">${brl(x.total)}</span></div>`).join('')}</div>`;
@@ -416,8 +437,23 @@ function renderCartao() {
   h += `<p class="muted" style="font-size:12px;margin:14px 6px 0">Valores a partir do que foi lançado na planilha. Parcelas "previstas" são estimadas pelas faturas anteriores; compras ainda não lançadas não aparecem.</p>`;
   $('#app').innerHTML = h + tabbar();
   ligarTabbar();
-  document.querySelectorAll('[data-fat]').forEach(b => b.onclick = () => { fatSel = +b.dataset.fat; render(); });
-  const on = document.querySelector('.fatabas .on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
+  $('#fatCal').onclick = () => abrirCalFatura(fs, c.aberta);
+  if ($('#fatVolta')) $('#fatVolta').onclick = () => { fatSel = c.aberta; render(); };
+}
+function abrirCalFatura(fs, aberta) {
+  const ov = document.createElement('div');
+  ov.className = 'calov';
+  const cor = { paga: 'var(--ok)', aberta: 'var(--acc)', fechada: 'var(--warn)', futura: 'var(--mut)' };
+  ov.innerHTML = `<div class="calbox"><div class="calhead"><b>Escolha a fatura</b><button class="link" id="calX">Fechar</button></div>
+    <div class="calgrid">${fs.map((x, i) => `<button data-fat="${i}" class="${i === fatSel ? 'on' : ''}"><span>${esc(x.mes)}</span><i style="background:${cor[x.status]}"></i><small>${oculto ? '••••' : brl0(x.total).replace('R$ ', '')}</small></button>`).join('')}</div>
+    <div class="calleg"><span><i style="background:var(--ok)"></i>paga</span><span><i style="background:var(--acc)"></i>aberta</span><span><i style="background:var(--mut)"></i>próximas</span></div></div>`;
+  const y = window.scrollY;
+  document.body.appendChild(ov);
+  document.body.style.top = -y + 'px'; document.body.classList.add('travado');
+  const fechar = () => { ov.remove(); document.body.classList.remove('travado'); document.body.style.top = ''; window.scrollTo(0, y); };
+  ov.onclick = e => { if (e.target === ov) fechar(); };
+  ov.querySelector('#calX').onclick = fechar;
+  ov.querySelectorAll('[data-fat]').forEach(b => b.onclick = () => { fatSel = +b.dataset.fat; fechar(); render(); window.scrollTo(0, 0); });
 }
 
 // ---------- listas ----------
